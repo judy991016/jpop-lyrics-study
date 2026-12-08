@@ -68,6 +68,9 @@
     /* ===== 재생 버튼 줄 ===== */
     .pbar { height: 6px; background: var(--line); border-radius: 6px; margin-top: 10px; cursor: pointer; position: relative; }
     .pbar .pfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yellow); border-radius: 6px; }
+    .ad-note { margin: 8px 0 0; background: #fff7ea; border: 1px solid var(--yellow); border-radius: 10px; padding: 6px 10px; font-size: 13px; color: #6b4a00; }
+    .ad-note[hidden] { display: none; }
+    body.in-ad .card.active { background: var(--card); border-left-color: var(--line); }   /* 광고 중엔 지금 줄 표시도 잠깐 끔 */
     .ptime { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); margin-top: 3px; }
     .ctl { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; gap: 6px; align-items: center; margin-top: 6px; }
     .ctl .sk { height: 34px; border-radius: 999px; background: #f3ede0; color: #5f5a4e; font-size: 13px; font-weight: 500; padding: 0 6px;
@@ -319,6 +322,7 @@
         </div>
         <div class="pright">
           <div class="vslot"><div class="video" id="vbox"><div id="player">YouTube 주소를 넣고 불러오기를 누르면 여기에 영상이 나와요.</div></div></div>
+          <p id="adNote" class="ad-note" hidden>📺 광고 중이에요. 광고가 끝나면 가사가 노래에 맞춰 시작돼요.</p>
           <!-- 진행 막대 (누르면 그 위치로) + 시간 -->
           <div class="pbar" id="pbar" role="slider" aria-label="재생 위치" tabindex="-1"><div class="pfill" id="pfill"></div></div>
           <div class="ptime"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
@@ -413,6 +417,7 @@
     let prevVt = 0, prevAt = 0, prevState = -1;          // 영상 위치를 옮겼는지 알아보기 위한 직전 값
     let loopSeeking = false;                             // 반복 때문에 스스로 되감은 것 (사용자 이동과 구분)
     let playedOnce = false;                              // 이 곡을 한 번이라도 재생했는지 (재생 전에는 화면을 움직이지 않음)
+    let inAd = false, adRefId = "", adRefDur = 0;        // 광고 알아보기용
     let loopLine = null;        // 한 줄 반복 중인 줄 번호
     let translating = null;     // 지금 번역 중인 곡 아이디
 
@@ -768,7 +773,7 @@
       song = s; lastActive = null; loopLine = null; syncTarget = null;
       followEl = null; browsing = false; prevAt = 0; $("backToLine").hidden = true;
       rangePick = 0; rangeTmp = null; rangePaused = false; rangeCount = 0; wantSince = 0; $("vhelp").hidden = true;
-      playedOnce = false;
+      playedOnce = false; inAd = false; document.body.classList.remove("in-ad"); $("adNote").hidden = true;
       scrollTo({ top: 0, behavior: "auto" });            // 곡을 열면 맨 위(곡 정보·영상)부터
       $("vmsg").textContent = "";
       $("status").textContent = "";
@@ -827,7 +832,12 @@
       });
       document.querySelectorAll(".ko").forEach(ko => ko.addEventListener("click", () => ko.classList.toggle("show")));
 
-      if (song.youtubeId) loadVideo(song.youtubeId);
+      if (song.youtubeId && song.videoCandidates?.length && song.videoV !== 2 && getYtKey()
+          && !song.offset && !Object.keys(song.anchors || {}).length) {   // 싱크를 직접 맞춘 곡은 그대로
+        song.youtubeId = null; song.videoCandidates = null; saveSong(song);
+        if (player && player.stopVideo) player.stopVideo();
+        autoVideo(song);
+      } else if (song.youtubeId) loadVideo(song.youtubeId);
       else {
         if (player && player.stopVideo) player.stopVideo();   // 이전 곡 영상 멈추기
         autoVideo(song);
@@ -969,6 +979,7 @@
     }
     function seekBy(d) {
       if (!player || !player.getCurrentTime) return;
+      if (inAd) { toast("광고 중에는 이동할 수 없어요"); return; }
       seekTo(player.getCurrentTime() + d, `${Math.abs(d)}초 ${d < 0 ? "뒤로" : "앞으로"}`);
     }
     // 그 시간에 부르는 줄 (없으면 곧 나올 다음 줄)
@@ -1086,10 +1097,11 @@
         if (!list.length) { $("vmsg").textContent = "재생할 수 있는 영상을 찾지 못했어요. 'YouTube에서 찾기'로 직접 찾아 주세요."; return; }
         s.videoCandidates = list;
         s.youtubeId = list[0];
+        s.videoV = 2;                                       // 음원 영상 우선으로 찾은 것
         saveSong(s);
         if (song && song.id === s.id) {
           $("url").value = "https://youtu.be/" + s.youtubeId;
-          $("vmsg").textContent = "영상을 찾았어요. 재생을 눌러 주세요. 다른 버전이 필요하면 '다른 영상'을 눌러요.";
+          $("vmsg").textContent = "가사와 길이가 딱 맞는 영상(음원 버전 우선)을 골랐어요. 재생을 눌러 주세요. 뮤직비디오 등 다른 버전은 '다른 영상'을 눌러요.";
           loadVideo(s.youtubeId);
           $("ytHint")?.remove();
         }
@@ -1425,7 +1437,7 @@
     $("load").addEventListener("click", () => {
       const id = getVideoId($("url").value);
       if (!id) { $("vmsg").textContent = "YouTube 주소 형식이 아니에요. 주소창의 링크를 그대로 복사해서 넣어 주세요."; return; }
-      if (song && song.youtubeId !== id) { song.youtubeId = id; saveSong(song); }   // 곡에 영상 기억
+      if (song && song.youtubeId !== id) { song.youtubeId = id; song.videoV = 2; saveSong(song); }   // 곡에 영상 기억 (직접 고른 영상은 그대로 둠)
       loadVideo(id);
     });
 
@@ -1444,6 +1456,26 @@
       const vt = player.getCurrentTime();                  // 영상 시간
       const dur = player.getDuration ? player.getDuration() : 0;
       const now = Date.now(), state = player.getPlayerState ? player.getPlayerState() : 1;
+
+      // ----- 광고 중인지: 광고 동안 플레이어는 '광고의 시간'을 알려줘서 가사가 멋대로 넘어감 → 멈춰 둠 -----
+      //   ① 지금 재생 중인 영상 번호가 곡 영상과 다르거나 ② 전체 길이가 노래 길이보다 훨씬 짧으면 광고로 봄
+      const vid = player.getVideoData ? (player.getVideoData() || {}).video_id : "";
+      if (song.youtubeId !== adRefId) { adRefId = song.youtubeId; adRefDur = 0; }
+      const refDur = adRefDur || song.duration || 0;
+      const isAd = !!((vid && song.youtubeId && vid !== song.youtubeId) || (refDur > 30 && dur > 0 && dur < refDur * 0.6));
+      if (!isAd && state === 1 && dur > 0 && vid === song.youtubeId) adRefDur = Math.max(adRefDur, dur);   // 진짜 영상 길이 기억
+      if (isAd !== inAd) {
+        inAd = isAd;
+        document.body.classList.toggle("in-ad", isAd);
+        $("adNote").hidden = !isAd;
+        prevAt = 0;                                       // 광고 전후 시간 차이를 '위치 이동'으로 착각하지 않게
+      }
+      if (isAd) {
+        document.querySelectorAll(".ctl .pp").forEach(b => { b.textContent = state === 1 ? "⏸" : "▶"; });
+        $("tCur").textContent = "광고"; $("pfill").style.width = "0";
+        if (state === 1) { wantSince = 0; $("vhelp").hidden = true; }
+        return;                                           // 광고 동안은 가사·반복·따라가기 모두 멈춤
+      }
       $("time").textContent = "재생 위치 " + fmt(vt);
       // 진행 막대·시간·재생 버튼 모양 (박스와 고정 칸 모두)
       $("tCur").textContent = fmt(vt); $("tDur").textContent = dur ? fmt(dur) : "0:00";
