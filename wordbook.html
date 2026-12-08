@@ -32,6 +32,7 @@
     #fcNum { color: var(--soft); font-size: 14px; margin-top: 10px; }
     .btnlink { background: var(--red); color: var(--red-ink); text-decoration: none; font-size: 13px; font-weight: 500;
                padding: 6px 12px; border-radius: 999px; }
+      .hg { font-size: 13px; color: var(--soft); }
   </style>
 </head>
 <body>
@@ -69,11 +70,16 @@
     </div>
   </div>
 
+  <script src="lib/kuromoji.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>
     renderNav("wordbook.html");
     let words = getWords(), order = words.map((w, i) => i), pos = 0;
+
+    // 예문 하이라이트용 형태소 분석기: 뒤에서 불러오고, 준비되면 다시 그림
+    let tk = null;
+    loadTokenizer().then(t => { tk = t; renderList(); if (document.body.classList.contains("flash")) renderCard(); }).catch(() => {});
 
     function renderList() {
       words = getWords();
@@ -84,10 +90,10 @@
       }
       $("list").innerHTML = words.map((w, i) => `
         <div class="wcard">
-          <div><span class="w">${esc(w.base)}</span> <span class="r">${esc(w.reading)}</span></div>
+          <div><span class="w" lang="ja">${esc(w.base)}</span> <span class="r">${esc(w.reading)}</span> <span class="hg">${esc(hangulOf(w.base, w.reading))}</span></div>
           <button class="ghost small" data-del="${i}">삭제</button>
           <div class="m">${w.meaning ? esc(w.meaning) : '<span class="none">뜻 미등록</span>'}${w.en ? `<div class="r" style="font-size:12px;color:var(--muted)">사전: ${esc(w.en)}</div>` : ""}</div><div></div>
-          <div class="ex">${esc(w.line)}${w.song ? " — " + esc(w.song) : ""}</div>
+          <div class="ex" lang="ja">${highlightHtml(tk, w.line, w.base)}${w.song ? " — " + esc(w.song) : ""}</div>
         </div>`).join("");
       document.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
         toggleWord(words[b.dataset.del]); renderList();
@@ -102,8 +108,8 @@
       const w = words[order[pos]];
       $("fc").classList.remove("open");
       $("fc").innerHTML = `<div class="w">${esc(w.base)}</div>
-        <div class="back"><div class="r">${esc(w.reading)}</div><div class="m">${esc(w.meaning || "뜻 미등록")}</div>${w.en ? `<div class="ex">${esc(w.en)}</div>` : ""}
-        <div class="ex">${esc(w.line)}</div></div>`;
+        <div class="back"><div class="r">${esc(w.reading)} · ${esc(hangulOf(w.base, w.reading))}</div><div class="m">${esc(w.meaning || "뜻 미등록")}</div>${w.en ? `<div class="ex">${esc(w.en)}</div>` : ""}
+        <div class="ex" lang="ja">${highlightHtml(tk, w.line, w.base)}</div></div>`;
       $("fcNum").textContent = `${pos + 1} / ${words.length} · 카드를 누르면 뒤집혀요`;
     }
 

@@ -53,18 +53,20 @@
   </div>
   <div class="paper" id="paper"></div>
 
+  <script src="lib/kuromoji.js"></script>
   <script src="js/config.js"></script>
   <script src="js/common.js"></script>
   <script>
-    let sort = "saved", withEx = true, catalog = [];
+    let sort = "saved", withEx = true, catalog = [], tk = null;
+    loadTokenizer().then(t => { tk = t; render(); }).catch(() => {});      // 예문 하이라이트용
 
     // 곡 제목 → 목록의 한국어 제목·가수 (곡별로 묶을 때 머리말에 씀)
     const songInfo = title => catalog.find(c => c.title === title);
 
     function row(w, i) {
-      return `<tr><td class="n">${i}</td><td class="w" lang="ja">${esc(w.base)}</td><td lang="ja">${esc(w.reading || "")}</td>
+      return `<tr><td class="n">${i}</td><td class="w" lang="ja">${esc(w.base)}</td><td lang="ja">${esc(w.reading || "")}<div class="en">${esc(hangulOf(w.base, w.reading))}</div></td>
         <td>${esc(w.meaning || "")}${w.en ? `<div class="en">${esc(w.en)}</div>` : ""}</td>
-        ${withEx ? `<td class="ex" lang="ja">${esc(w.line || "")}${sort !== "song" && w.song ? `<div class="en">— ${esc(w.song)}</div>` : ""}</td>` : ""}</tr>`;
+        ${withEx ? `<td class="ex" lang="ja">${highlightHtml(tk, w.line || "", w.base)}${sort !== "song" && w.song ? `<div class="en">— ${esc(w.song)}</div>` : ""}</td>` : ""}</tr>`;
     }
     function table(list, start) {
       const cols = withEx ? ["6%", "19%", "17%", "24%", "34%"] : ["7%", "28%", "25%", "40%"];

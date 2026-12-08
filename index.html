@@ -55,21 +55,103 @@
     /* 휴대폰: 맨 위에 영상 띠 (유튜브 최소 크기 200px 지킴) */
     @media (max-width: 760px) {
       body.docked #vbox { top: 8px; left: 8px; width: 200px !important; border-radius: 8px; }
-      .dock.m { top: 0; left: 0; right: 0; border-radius: 0 0 12px 12px; padding: 8px 10px 8px 218px; min-height: 129px; box-sizing: border-box;
-                justify-content: center; }
-      body.docked .card { scroll-margin-top: 140px; }
+      .dock.m { top: 0; left: 0; right: 0; border-radius: 0 0 12px 12px; padding: 8px; box-sizing: border-box;
+                display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 10px; }
+      .dock.m .d-info { grid-column: 2; grid-row: 1; min-height: 112px; flex-direction: column; align-items: flex-start; justify-content: center; }
+      .dock.m .d-btns { grid-column: 2; grid-row: 1; align-self: end; justify-content: flex-start; }
+      .dock.m .ctl-dock { grid-column: 1 / -1; grid-row: 2; gap: 5px; }
+      .dock.m .ctl-dock .sk { height: 34px; font-size: 12px; }
+      .dock.m .ctl-dock .pp { width: 48px; height: 48px; font-size: 20px; }
+      body.docked .card { scroll-margin-top: 196px; }
+    }
+
+    /* ===== 재생 버튼 줄 ===== */
+    .pbar { height: 6px; background: var(--line); border-radius: 6px; margin-top: 10px; cursor: pointer; position: relative; }
+    .pbar .pfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yellow); border-radius: 6px; }
+    .ptime { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); margin-top: 3px; }
+    .ctl { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; gap: 6px; align-items: center; margin-top: 6px; }
+    .ctl .sk { height: 34px; border-radius: 999px; background: #f3ede0; color: #5f5a4e; font-size: 13px; font-weight: 500; padding: 0 6px;
+               box-shadow: none; white-space: nowrap; min-width: 0; }
+    .ctl .sk .s { display: none; }
+    .ctl .pp { width: 46px; height: 46px; border-radius: 50%; background: var(--red); color: var(--red-ink); font-size: 20px; padding: 0;
+               display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(122, 104, 60, .25); }
+    .ctl-dock { gap: 3px; margin-top: 0; }
+    .ctl-dock .sk { height: 28px; font-size: 11px; }
+    .ctl-dock .sk .l { display: none; } .ctl-dock .sk .s { display: inline; }
+    .ctl-dock .pp { width: 36px; height: 36px; font-size: 16px; }
+    .dock .d-btns { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+    .small-link { font-size: 12px; color: var(--soft); }
+    .vhelp { background: #fff7ea; border: 1.5px solid var(--yellow); border-radius: 12px; padding: 10px 12px; margin-top: 8px; font-size: 13px; }
+    .vhelp[hidden] { display: none; }
+    .vhelp p { margin: 0 0 8px; }
+    .vhelp #vhNext { width: 100%; }
+    .vhelp .vh-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
+    .vhelp .vh-note { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+    .toast { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 40; background: rgba(47, 43, 34, .88); color: #fff;
+             border-radius: 999px; padding: 8px 16px; font-size: 14px; pointer-events: none; }
+    .toast[hidden] { display: none; }
+    /* ===== 가사 줄 누르기: '▶ 이 줄부터' ===== */
+    .card.timed { cursor: pointer; position: relative; }
+    /* 줄 번호 옆 (싱크 조절 창이 오른쪽을 가려도 보이게) */
+    .card .from { margin-left: 8px; vertical-align: 1px; background: var(--red); color: var(--red-ink); border-radius: 999px;
+                  padding: 2px 10px; font-size: 12px; box-shadow: none; opacity: 0; transition: opacity .15s; font-weight: 500; }
+    .card.timed:hover .from, .card.timed:focus-within .from { opacity: 1; }
+    @media (hover: none) { .card .from { opacity: 1; } }      /* 휴대폰: 항상 보이게 */
+    /* 싱크 조절 중: 오른쪽 위 초록 버튼을 눌렀을 때만 싱크 맞출 줄로 */
+    .card .syncpick { display: none; position: absolute; right: 14px; top: 10px; z-index: 2; background: var(--mint); color: #2f5d4b;
+                      border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 500; box-shadow: none; }
+    body.syncing .card.timed:hover .syncpick, body.syncing .card.timed:focus-within .syncpick,
+    body.syncing .card.synctarget .syncpick { display: inline-block; }
+    @media (hover: none) { body.syncing .card.timed .syncpick { display: inline-block; } }   /* 휴대폰: 마우스가 없어서 항상 */
+    @media (max-width: 600px) {
+      /* 휴대폰: 줄 번호 밑 한 줄로 (이 줄부터 버튼과 겹치지 않게), 싱크 창은 화면 절반까지만 */
+      .card .syncpick { position: static; margin: 4px 0 2px; }
+      body.syncing .card.timed .syncpick, body.syncing .card.timed:hover .syncpick { display: table; }
+      .sync-body { max-height: 48vh !important; overflow-y: auto; }
+    }
+    .card.synctarget .syncpick { background: #2f8f6a; color: #fff; }
+    body.rpick1 .card.timed:hover::after { content: "누르면 시작 줄로"; position: absolute; left: 14px; bottom: 10px;
+      background: #cecbf6; color: #3c3489; border-radius: 999px; padding: 2px 9px; font-size: 11px; }
+    body.rpick2 .card.timed:hover::after { content: "누르면 끝 줄로"; position: absolute; left: 14px; bottom: 10px;
+      background: #cecbf6; color: #3c3489; border-radius: 999px; padding: 2px 9px; font-size: 11px; }
+    .card.tapflash { animation: tapflash .45s ease; }
+    @keyframes tapflash { from { box-shadow: 0 0 0 4px var(--yellow); } to { box-shadow: var(--shadow); } }
+    /* ===== 구간 반복 ===== */
+    .rbar { position: sticky; top: 8px; z-index: 20; background: #fff; border: 1.5px solid #7f77dd; border-radius: 12px; padding: 8px 12px;
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #3c3489; font-size: 13px; margin: 0 0 10px; box-shadow: var(--shadow); }
+    .rbar[hidden] { display: none; }
+    .rbar b { font-size: 14px; }
+    .rbar .rb-btns { margin-left: auto; display: flex; gap: 6px; }
+    .rbar button { background: #f4f2ff; color: #3c3489; box-shadow: none; padding: 5px 11px; font-size: 12px; }
+    .rbar button.x { background: #fff; border: 1px solid #cecbf6; }
+    .card.inrange { border-left-color: #7f77dd; background: #f6f4ff; }
+    .card.inrange.active { background: var(--card-on); }
+    .card .rtag { position: absolute; right: 14px; bottom: 12px; font-size: 11px; background: #cecbf6; color: #3c3489; border-radius: 999px; padding: 2px 9px; }
+    @media (max-width: 760px) {
+      .ctl .sk { font-size: 12px; }
+      body.docked .rbar { top: 196px; }
+    }
+    @media (max-width: 360px) {
+      .ctl .sk .l { display: none; } .ctl .sk .s { display: inline; }
+      .ctl { gap: 4px; }
     }
 
     /* 휴대폰: 곡 정보 → 영상 → 주소 → 학습 설정 순서로 (A안처럼) */
     @media (max-width: 760px) {
       .pbox { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
       .pleft, .pright { display: contents; }
-      #songCard { order: 1; } .vslot { order: 2; width: 100%; } .prow2 { width: 100%; } .prow { order: 3; margin-top: 0; min-width: 0; width: 100%; box-sizing: border-box; }
+      #songCard { order: 1; } .vslot { order: 2; width: 100%; } .prow2 { width: 100%; }
+      .pbar { order: 2; width: 100%; margin-top: 0; } .ptime { order: 2; width: 100%; margin-top: -6px; }
+      .pright > .ctl { order: 2; width: 100%; margin-top: 0; } .vhelp { order: 2; width: 100%; box-sizing: border-box; }
+      .pright > .ctl .sk { height: 38px; } .pright > .ctl .pp { width: 52px; height: 52px; font-size: 22px; } .prow { order: 3; margin-top: 0; min-width: 0; width: 100%; box-sizing: border-box; }
       .prow input { width: auto; } .prow2 { order: 4; margin-top: 0; }
       #vmsg { order: 5; margin-top: 0 !important; } .pline { order: 6; } .pbox .controls { order: 7; } #modeHint { order: 8; }
     }
     .card { scroll-margin-top: 12px; }
     tr.gram td { color: var(--soft); }
+    .words td.w .wkana { font-size: 12px; color: var(--pink); margin-top: 1px; font-weight: 400; }
+    .words td.w .wkana .rd { font-size: 12px; padding: 0 2px; }
+    .words td.hgr { font-size: 15px; color: var(--ink); white-space: nowrap; }
     .steps { font-size: 12px; color: var(--soft); margin-top: 3px; line-height: 1.7; }
     .steps b { color: #8a5a00; font-weight: 600; }
     .steps .used { font-size: 14px; color: var(--ink, #3a3426); font-weight: 600; }
@@ -125,7 +207,26 @@
       .words td:nth-child(5) { grid-area: s; }
     }
     /* 곡 정보 카드 */
-    .songcard { display: flex; gap: 14px; align-items: center; }
+    .songcard { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; position: relative; }
+    /* 첫 화면 검색 결과 목록 */
+    .search-wrap { position: relative; }
+    .search-wrap .chart-search { margin-bottom: 18px; }
+    .search-list { position: absolute; left: 0; right: 0; top: calc(100% - 12px); z-index: 25; background: var(--card); border-radius: 14px;
+                   box-shadow: 0 10px 28px rgba(60, 50, 20, .2); max-height: min(60vh, 460px); overflow-y: auto; padding: 6px; }
+    .search-list[hidden] { display: none; }
+    .search-list .scount { font-size: 12px; color: var(--soft); padding: 6px 10px; }
+    .sitem { display: flex; align-items: center; gap: 10px; width: 100%; background: none; box-shadow: none; color: var(--ink);
+             text-align: left; padding: 7px 8px; border-radius: 10px; font-weight: 400; }
+    .sitem:hover, .sitem.on, .sitem:focus-visible { background: #fdf3d6; }
+    .sitem .sart { width: 44px; height: 44px; border-radius: 8px; flex: none; }
+    .sitem .stx { min-width: 0; display: flex; flex-direction: column; }
+    .sitem b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sitem small { font-size: 12px; color: var(--soft); }
+    .sitem .stx > span { font-size: 12px; color: var(--pink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mystar { order: 3; flex-basis: 100%; background: #fff; color: var(--soft); border: 1px solid var(--line); border-radius: 999px;
+              padding: 7px 12px; font-size: 13px; font-weight: 500; box-shadow: none; }
+    .mystar.on { background: #fde39a; color: #6b4a00; border-color: var(--yellow); }
+    .sc-text { flex: 1; }
     .sc-art { width: 96px; height: 96px; flex: none; border-radius: 12px; overflow: hidden; position: relative; }
     .sc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .sc-art .sc-ch { position: absolute; left: 10px; top: 2px; font-size: 58px; font-weight: 700; opacity: .55; line-height: 1.2; }
@@ -180,7 +281,7 @@
     <!-- 곡 선택 -->
     <div class="row" style="margin-top:0">
       <select id="pick" aria-label="곡 선택"></select>
-      <button id="del" class="ghost small" title="내 학습 목록에서 삭제">삭제</button>
+      <button id="del" class="ghost small" title="이 곡의 저장된 가사·번역·싱크 기록 지우기">기록 삭제</button>
     </div>
 
     <!-- 첫 화면: 곡 고르기 -->
@@ -199,6 +300,7 @@
                 <option value="all">전체 보기</option>
                 <option value="verse">절 단위 반복</option>
                 <option value="line">한 줄 반복</option>
+                <option value="range">구간 반복 (내가 고른 줄들)</option>
               </select></div>
             <div><label class="f" for="speed">재생 속도</label>
               <select id="speed">
@@ -217,19 +319,47 @@
         </div>
         <div class="pright">
           <div class="vslot"><div class="video" id="vbox"><div id="player">YouTube 주소를 넣고 불러오기를 누르면 여기에 영상이 나와요.</div></div></div>
+          <!-- 진행 막대 (누르면 그 위치로) + 시간 -->
+          <div class="pbar" id="pbar" role="slider" aria-label="재생 위치" tabindex="-1"><div class="pfill" id="pfill"></div></div>
+          <div class="ptime"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+          <!-- 재생 버튼 줄: 10초 전 · 5초 전 · 재생/멈춤 · 5초 후 · 10초 후 -->
+          <div class="ctl" role="group" aria-label="재생 조절">
+              <button class="sk" data-skip="-10" aria-label="10초 뒤로"><span class="l">‹‹ 10초</span><span class="s">−10</span></button>
+              <button class="sk" data-skip="-5" aria-label="5초 뒤로"><span class="l">‹ 5초</span><span class="s">−5</span></button>
+              <button class="pp" aria-label="재생 또는 멈춤">▶</button>
+              <button class="sk" data-skip="5" aria-label="5초 앞으로"><span class="l">5초 ›</span><span class="s">+5</span></button>
+              <button class="sk" data-skip="10" aria-label="10초 앞으로"><span class="l">10초 ››</span><span class="s">+10</span></button>
+            </div>
+          <!-- 영상이 안 될 때 (오류 · 퍼가기 막힘 · 10초 넘게 시작 안 됨) -->
+          <div id="vhelp" class="vhelp" hidden>
+            <p id="vhelpMsg">영상이 시작되지 않아요. 광고나 로딩이 길거나, 이 사이트에서 재생이 막혔을 수 있어요.</p>
+            <button id="vhNext">다른 영상으로 바꾸기</button>
+            <div class="vh-row"><a id="vhSearch" target="_blank" rel="noopener">YouTube에서 검색</a>
+              <a id="vhOpen" class="yt-open" target="_blank" rel="noopener">YouTube 앱에서 열기 ↗</a></div>
+            <p class="vh-note">YouTube 앱으로 이동하면 이 페이지는 뒤로 가요. 프리미엄이면 소리는 계속 나오지만, 가사는 자동으로 넘어가지 않아요.</p>
+          </div>
           <div class="row prow">
             <input id="url" placeholder="YouTube 주소 붙여넣기" aria-label="YouTube 주소">
             <button id="load" class="small">불러오기</button>
             <button id="nextVideo" class="ghost small">다른 영상</button>
           </div>
-          <div class="prow2"><span id="time">재생 위치 0:00</span><a id="ytSearch" target="_blank" rel="noopener">YouTube에서 찾기</a></div>
+          <div class="prow2"><span id="time" hidden>재생 위치 0:00</span>
+            <a id="ytOpen" class="yt-open small-link" target="_blank" rel="noopener" title="YouTube 앱(컴퓨터는 새 탭)으로 이동해요. 프리미엄이 아니면 이 페이지로 돌아올 때 재생이 멈추고, 가사는 자동으로 넘어가지 않아요.">YouTube에서 열기 ↗</a>
+            <a id="ytSearch" target="_blank" rel="noopener" hidden>YouTube에서 찾기</a></div>
           <div id="vmsg" class="msg" style="min-height:0;margin-top:4px"></div>
         </div>
       </div>
       <!-- 가사를 내려 볼 때 영상 옆(컴퓨터)·위(휴대폰)에 붙는 작은 정보 줄 -->
       <div id="dock" class="dock" hidden>
         <div class="d-info"><b id="dTitle"></b><span id="dArtist"></span><span id="dTime">0:00</span></div>
-        <div class="d-btns"><button id="dPlay" class="small">⏸ 멈춤</button><button id="dClose" class="ghost small">접기</button></div>
+        <div class="ctl ctl-dock" role="group" aria-label="재생 조절">
+              <button class="sk" data-skip="-10" aria-label="10초 뒤로"><span class="l">‹‹ 10초</span><span class="s">−10</span></button>
+              <button class="sk" data-skip="-5" aria-label="5초 뒤로"><span class="l">‹ 5초</span><span class="s">−5</span></button>
+              <button class="pp" aria-label="재생 또는 멈춤">▶</button>
+              <button class="sk" data-skip="5" aria-label="5초 앞으로"><span class="l">5초 ›</span><span class="s">+5</span></button>
+              <button class="sk" data-skip="10" aria-label="10초 앞으로"><span class="l">10초 ››</span><span class="s">+10</span></button>
+            </div>
+        <div class="d-btns"><a id="dYt" class="yt-open small-link" target="_blank" rel="noopener" title="YouTube로 이동해요 (가사는 자동으로 안 넘어가요)">YouTube ↗</a><button id="dClose" class="ghost small">접기</button></div>
       </div>
       <button id="dockOpen" class="dock-open small" hidden>▶ 영상 보기</button>
       <button id="backToLine" class="back-line" hidden>↓ 지금 줄로 돌아가기</button>
@@ -243,6 +373,9 @@
         <div id="keyMsg" class="msg"></div>
       </details>
 
+      <!-- 구간 반복 안내 막대 (가사를 내려도 위에 붙어 있음) -->
+      <div id="rangeBar" class="rbar" hidden></div>
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
       <div id="song"></div>
     </div>
   </div>
@@ -263,7 +396,7 @@
       </div>
       <button id="tapNext" class="tap">이 줄이 시작될 때 누르기</button>
       <p class="sync-next jp" id="nextLine"></p>
-      <p class="sync-hint" id="tapHint">노래를 들으며 위 가사를 부르기 시작하는 순간 누르면, 그 줄부터 시간이 맞춰져요. 다른 줄로 맞추려면 그 가사 카드를 누르세요.</p>
+      <p class="sync-hint" id="tapHint">노래를 들으며 위 가사를 부르기 시작하는 순간 누르면, 그 줄부터 시간이 맞춰져요. 다른 줄로 맞추려면 그 가사의 초록 버튼(해당 버튼을 누르면 싱크 맞출 줄로 설정)을 누르세요.</p>
       <button id="resetOffset" class="ghost small">보정 모두 지우기</button>
       <label class="check" style="margin-top:6px"><input type="checkbox" id="autoScroll" checked> 가사 자동 스크롤</label>
     </div>
@@ -278,6 +411,8 @@
     let tokenizer, songs = [], catalog = [], song = null;
     let player = null, lastActive = null;
     let prevVt = 0, prevAt = 0, prevState = -1;          // 영상 위치를 옮겼는지 알아보기 위한 직전 값
+    let loopSeeking = false;                             // 반복 때문에 스스로 되감은 것 (사용자 이동과 구분)
+    let playedOnce = false;                              // 이 곡을 한 번이라도 재생했는지 (재생 전에는 화면을 움직이지 않음)
     let loopLine = null;        // 한 줄 반복 중인 줄 번호
     let translating = null;     // 지금 번역 중인 곡 아이디
 
@@ -288,6 +423,7 @@
       $("status").textContent = "";
       setTimeout(loadDict, 1500);   // 단어 사전은 뒤에서 미리 불러 두기
       catalog = await getCatalog();
+      await migrateLists();                               // 예전 학습 목록 → 최근 본 곡 (한 번만)
       // 이미 열어 본 곡도 목록의 최신 한국어 제목으로 맞추기
       {
         const mine = readStore("jls.songs", {}), byId = Object.fromEntries(catalog.map(c => ["cat-" + c.id, c]));
@@ -380,23 +516,23 @@
       else showHome();
     })();
 
-    // 곡 선택 목록: 내 학습 목록 + 추천 J-POP
+    // 곡 선택 목록: ☆ 내 학습 목록(직접 담은 곡) / 🕘 최근 본 곡(최근 5곡)
+    //   (지금 연 곡이 두 목록에 없으면 그 곡도 넣어서 선택 칸에 제목이 보이게)
     async function refreshList(selected = "") {
       songs = await getAllSongs();
-      const mineIds = new Set(songs.map(s => s.id));
+      const byId = new Map(songs.map(x => [x.id, x]));
+      const opt = id => { const x = byId.get(id); return x ? `<option value="s:${esc(id)}">${esc(x.title)} · ${esc(x.artist || "")}</option>` : ""; };
+      const my = getMyList().filter(id => byId.has(id)), rc = getRecent().filter(id => byId.has(id)).slice(0, 5);
       let html = `<option value="">곡을 골라 주세요</option>`;
-      if (songs.length) {
-        html += `<optgroup label="내 학습 목록">` + songs.map(s =>
-          `<option value="s:${esc(s.id)}">${esc(s.title)} · ${esc(s.artist || "")}</option>`).join("") + `</optgroup>`;
-      }
-      const rest = catalog.filter(c => !mineIds.has("cat-" + c.id));
-      if (rest.length) {
-        html += `<optgroup label="추천 J-POP (고르면 가사를 불러와요)">` + rest.map(c =>
-          `<option value="c:${c.id}">${esc(c.title)} · ${esc(c.artist)}</option>`).join("") + `</optgroup>`;
+      if (my.length) html += `<optgroup label="☆ 내 학습 목록">${my.map(opt).join("")}</optgroup>`;
+      if (rc.length) html += `<optgroup label="🕘 최근 본 곡 (최근 5곡)">${rc.map(opt).join("")}</optgroup>`;
+      if (selected && ![...new DOMParser().parseFromString(`<select>${html}</select>`, "text/html").querySelectorAll("option")].some(o => o.value === selected)) {
+        const x = byId.get(selected.slice(2));
+        if (x) html += `<optgroup label="지금 보는 곡"><option value="${esc(selected)}">${esc(x.title)} · ${esc(x.artist || "")}</option></optgroup>`;
       }
       $("pick").innerHTML = html;
       $("pick").value = selected;
-      $("del").style.display = selected.startsWith("s:") ? "" : "none";
+      $("del").style.display = selected ? "" : "none";
     }
 
     $("pick").addEventListener("change", () => {
@@ -406,45 +542,161 @@
       else openCatalog(v.slice(2));
     });
 
-    // ===================== 첫 화면: 곡 카드 =====================
+    // ===================== 첫 화면: 노래방 인기차트 스타일 =====================
+    //   검색창(항상) → ☆ 내 학습 목록 → 🕘 최근 본 곡 → 🎤 추천곡 TOP 10
+    //   더보기: TOP 10 → TOP 30 → 전체 695곡 + 가수 이름 초성 필터
+    let homeStage = 0, homeChip = "all";
+    const CHIPS = [["all", "전체"], ["g", "ㄱ~ㄹ"], ["m", "ㅁ~ㅅ"], ["o", "ㅇ"], ["j", "ㅈ~ㅎ"], ["en", "A~Z"]];
+    function chipOf(c) {
+      const ch = (c.artistKo || c.artist || "").trim()[0] || "";
+      if (/[A-Za-z0-9]/.test(ch)) return "en";
+      const code = ch.charCodeAt(0) - 0xac00;
+      if (code < 0 || code > 11171) return "en";
+      const ini = Math.floor(code / 588);                 // 초성 번호: ㄱ0 ㄲ1 ㄴ2 ㄷ3 ㄸ4 ㄹ5 ㅁ6 ㅂ7 ㅃ8 ㅅ9 ㅆ10 ㅇ11 ㅈ12 ...
+      return ini <= 5 ? "g" : ini <= 10 ? "m" : ini === 11 ? "o" : "j";
+    }
+    const savedOf = id => songs.find(x => x.id === "cat-" + id);
+    function chartCard(c, rank, cls = "") {
+      return `<button class="ccard ${cls}" data-id="${esc(c.id)}" aria-label="${rank ? rank + "위 " : ""}${esc(c.title)} ${esc(c.artist || "")}">
+        <span class="bg" data-art="${esc(c.id)}" style="${coverStyle(c, savedOf(c.id))}"></span><span class="ov"></span>
+        ${rank ? `<span class="rk">${rank}</span>` : ""}${inMyList("cat-" + c.id) ? '<span class="star-on" title="내 학습 목록">★</span>' : ""}
+        <span class="tx"><span class="t" lang="ja">${esc(c.title)}</span>
+          ${c.titleKo && c.titleKo !== c.title ? `<span class="k">${esc(c.titleKo)}</span>` : ""}
+          <span class="a">${esc(c.artist || "")}${c.artistKo ? " · " + esc(c.artistKo) : ""}</span></span></button>`;
+    }
+    function miniCard(x) {                                // 학습 목록·최근 본 곡 (옆으로 넘기는 작은 카드)
+      const c = catalog.find(k => "cat-" + k.id === x.id) || { id: x.id, title: x.title, artist: x.artist };
+      return `<button class="mcard" data-open="${esc(x.id)}"><span class="c bg" data-art="${esc(c.id)}" style="${coverStyle(c, x)}"></span>
+        <b lang="ja">${esc(x.title)}</b><span>${esc(x.artist || "")}</span></button>`;
+    }
+
     function showHome() {
       song = null;
       $("study").hidden = true; $("sync").hidden = true;
       $("pick").value = ""; $("del").style.display = "none";
       history.replaceState(null, "", "index.html");
-      const mineIds = new Set(songs.map(s => s.id));
-      const tile = (c, mine) => `<button class="tile" data-id="${esc(c.id)}" data-mine="${mine ? 1 : ""}">
-          <span class="t">${esc(c.title)}</span><span class="k">${esc(c.titleKo || "")}</span>
-          <span class="a">${esc(c.artist || "")}${c.artistKo ? " · " + esc(c.artistKo) : ""}</span>${mine ? '<span class="mine">내 학습 목록</span>' : ""}</button>`;
-      const userOnly = songs.filter(s => !s.id.startsWith("cat-"));
+      const byId = new Map(songs.map(x => [x.id, x]));
+      const my = getMyList().map(id => byId.get(id)).filter(Boolean);
+      const rc = getRecent().map(id => byId.get(id)).filter(Boolean);
       $("home").innerHTML = `
-        ${userOnly.length ? `<h2>내가 추가한 곡</h2><div class="tiles">${userOnly.map(s => tile(s, true)).join("")}</div>` : ""}
-        <h2 style="margin-top:20px">추천 J-POP ${catalog.length}곡</h2>
-        <p class="hint">곡을 누르면 가사와 줄별 시간을 바로 불러와요. 가수별로 보려면 <a href="artists.html">가수별 찾기</a>, 목록에 없는 곡은 <a href="search.html">곡 검색</a>을 이용하세요.</p>
-        <input id="homeFilter" placeholder="제목이나 가수로 찾기 (예: 요네즈, 夜に, Lemon)" aria-label="추천 곡 찾기">
-        <div class="tiles" id="catTiles">${catalog.map(c => tile(c, mineIds.has("cat-" + c.id))).join("")}</div>
-        <div class="row" style="justify-content:center"><button id="more" class="ghost">전체 ${catalog.length}곡 보기</button></div>`;
+        <div class="search-wrap">
+          <label class="chart-search"><i class="ti ti-search ico" aria-hidden="true"></i>
+            <input id="homeFilter" placeholder="제목·가수로 ${catalog.length}곡 검색 (일본어·한국어)" aria-label="곡 검색" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-controls="searchList"></label>
+          <div id="searchList" class="search-list" role="listbox" hidden></div>
+        </div>
+        <div id="homeLists">
+          ${my.length ? `<div class="sec-h">☆ 내 학습 목록 <small>직접 담은 곡 ${my.length}곡</small></div><div class="hrow">${my.map(miniCard).join("")}</div>` : ""}
+          ${rc.length ? `<div class="sec-h">🕘 최근 본 곡 <small>열어 본 곡 최근 ${rc.length}곡</small></div><div class="hrow">${rc.map(miniCard).join("")}</div>` : ""}
+        </div>
+        <div class="sec-h" id="chartTitle"></div>
+        <div class="chips" id="chips" hidden>${CHIPS.map(([k, n]) => `<button data-chip="${k}">${n}</button>`).join("")}</div>
+        <div class="cgrid" id="chart"></div>
+        <div class="cmore" id="cmore"><button id="more" class="small">더보기</button>
+          <div class="csteps"><span data-s="0">TOP 10</span><span data-s="1">TOP 30</span><span data-s="2">전체 ${catalog.length}곡 + 찾기</span></div></div>`;
       $("home").hidden = false;
-      document.querySelectorAll(".tile").forEach(t => t.addEventListener("click", () => {
-        const id = t.dataset.id;
-        if (t.dataset.mine && !id.startsWith("c")) openSong(id);
-        else if (mineIds.has("cat-" + id)) openSong("cat-" + id);
-        else openCatalog(id);
+      $("homeFilter").addEventListener("input", drawSearch);
+      $("homeFilter").addEventListener("keydown", e => {        // ↑↓로 고르고 Enter로 열기
+        const items = [...document.querySelectorAll("#searchList .sitem")];
+        if (!items.length) return;
+        let k = items.findIndex(x => x.classList.contains("on"));
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault(); k = (k + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+          items.forEach((x, j) => x.classList.toggle("on", j === k)); items[k].scrollIntoView({ block: "nearest" });
+        } else if (e.key === "Enter") { e.preventDefault(); (items[k] || items[0]).click(); }
+        else if (e.key === "Escape") { $("homeFilter").value = ""; drawSearch(); }
+      });
+      $("more").addEventListener("click", () => { homeStage = Math.min(2, homeStage + 1); drawChart(); });
+      document.querySelectorAll("#chips button").forEach(b => b.addEventListener("click", () => { homeChip = b.dataset.chip; drawChart(); }));
+      document.querySelectorAll("#homeLists [data-open]").forEach(b => b.addEventListener("click", () => openSong(b.dataset.open)));
+      drawChart();
+      watchCardArt($("home"));
+    }
+
+    // 검색 목록 밖을 누르면 닫고, 검색창을 다시 누르면 다시 열기
+    document.addEventListener("pointerdown", e => {
+      const box = document.getElementById("searchList");
+      if (box && !box.hidden && !e.target.closest(".search-wrap")) box.hidden = true;
+    });
+    document.addEventListener("focusin", e => { if (e.target.id === "homeFilter" && e.target.value.trim()) drawSearch(); });
+
+    // 검색 결과: 시작 화면은 그대로 두고, 검색창 바로 밑에 목록으로
+    function drawSearch() {
+      const q = $("homeFilter").value.trim(), box = $("searchList");
+      if (!q) { box.hidden = true; box.innerHTML = ""; $("homeFilter").setAttribute("aria-expanded", "false"); return; }
+      const norm = t => toHiragana(String(t || "")).toLowerCase().replace(/[\s・·\-_.,!?！？'’"“”()（）]/g, "");
+      const nq = norm(q);
+      const hits = catalog.map(c => {
+        const t = [c.title, c.titleKo, c.titleKana].some(v => norm(v).includes(nq));
+        const a = [c.artist, c.artistKo].some(v => norm(v).includes(nq));
+        return { c, score: t ? 2 : a ? 1 : 0 };
+      }).filter(x => x.score).sort((x, y) => y.score - x.score).map(x => x.c);
+      box.innerHTML = hits.length
+        ? `<div class="scount">${hits.length}곡</div>` + hits.slice(0, 50).map(c => `
+          <button class="sitem" role="option" data-id="${esc(c.id)}">
+            <span class="bg sart" data-art="${esc(c.id)}" style="${coverStyle(c, savedOf(c.id))}"></span>
+            <span class="stx"><b lang="ja">${esc(c.title)}</b>${c.titleKo && c.titleKo !== c.title ? `<small>${esc(c.titleKo)}</small>` : ""}
+              <span>${esc(c.artist || "")}${c.artistKo ? " · " + esc(c.artistKo) : ""}</span></span></button>`).join("")
+          + (hits.length > 50 ? `<div class="scount">앞 50곡만 보여요. 더 자세히 입력해 주세요.</div>` : "")
+        : `<div class="scount">찾는 곡이 없어요. 일본어 원제, 한국어 제목, 가수 이름으로 다시 찾아보세요.</div>`;
+      box.hidden = false; $("homeFilter").setAttribute("aria-expanded", "true");
+      box.querySelectorAll(".sitem").forEach(b => b.addEventListener("click", () => {
+        const id = b.dataset.id;
+        if (savedOf(id)) openSong("cat-" + id); else openCatalog(id);
       }));
-      // 처음에는 40곡만 보여주고, 검색하거나 '전체 보기'를 누르면 모두
-      let showAll = false;
-      const applyFilter = () => {
-        const q = $("homeFilter").value.trim().toLowerCase();
-        let n = 0;
-        document.querySelectorAll("#catTiles .tile").forEach(t => {
-          const ok = q ? t.textContent.toLowerCase().includes(q) : (showAll || n < 40);
-          t.hidden = !ok; if (ok) n++;
+      watchCardArt(box);
+    }
+
+    function drawChart() {
+      const q = "";
+      const norm = t => toHiragana(String(t || "")).toLowerCase().replace(/[\s・·\-_.,!?！？'’"“”()（）]/g, "");
+      let list, title, cls = "";
+      if (q) {                                            // 검색 중: 695곡 전체에서
+        const nq = norm(q);
+        list = catalog.filter(c => [c.title, c.titleKo, c.artist, c.artistKo, c.titleKana].some(v => norm(v).includes(nq)));
+        title = `🔎 '${esc(q)}' 검색 결과 <small>${list.length}곡</small>`;
+        cls = "small";
+      } else if (homeStage < 2) {
+        list = catalog.slice(0, homeStage === 0 ? 10 : 30);
+        title = `🎤 추천곡 TOP ${list.length}`;
+      } else {
+        list = catalog.filter(c => homeChip === "all" || chipOf(c) === homeChip);
+        title = `🎵 전체 곡 <small>${list.length}곡 · 가수 이름으로 고르기</small>`;
+        cls = "small";
+      }
+      $("homeLists").hidden = !!q;
+      $("chartTitle").innerHTML = title;
+      $("chips").hidden = !!q || homeStage < 2;
+      document.querySelectorAll("#chips button").forEach(b => b.classList.toggle("on", b.dataset.chip === homeChip));
+      const ranked = !q && homeStage < 2;
+      $("chart").innerHTML = list.length ? list.map((c, i) => chartCard(c, ranked ? i + 1 : 0, ranked && i === 0 ? "big" : cls)).join("")
+                                         : `<p class="hint">찾는 곡이 없어요. 일본어 원제, 한국어 제목, 가수 이름으로 다시 찾아보세요.</p>`;
+      $("cmore").hidden = !!q || homeStage >= 2;
+      $("more").textContent = homeStage === 0 ? "더보기 · TOP 30까지" : `더보기 · 전체 ${catalog.length}곡`;
+      document.querySelectorAll(".csteps span").forEach(x => x.classList.toggle("on", +x.dataset.s === homeStage));
+      document.querySelectorAll("#chart .ccard").forEach(b => b.addEventListener("click", () => {
+        const id = b.dataset.id;
+        if (savedOf(id)) openSong("cat-" + id); else openCatalog(id);
+      }));
+      watchCardArt($("chart"));
+    }
+
+    // 카드 배경에 앨범 표지 채우기 (화면에 보이는 카드부터, 애플 검색 속도 제한에 맞춰 천천히)
+    let _cardObs = null;
+    function watchCardArt(root) {
+      _cardObs = _cardObs || new IntersectionObserver(entries => entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const el = en.target; _cardObs.unobserve(el);
+        if (/url\(/.test(el.getAttribute("style") || "")) return;          // 이미 사진이 있음
+        const c = catalog.find(k => k.id === el.dataset.art); if (!c) return;
+        findArtwork("cat-" + c.id, c.title, c.artist).then(url => {
+          if (!url || !el.isConnected) return;
+          const img = new Image();
+          img.onload = () => { el.setAttribute("style", coverStyle(c, savedOf(c.id))); };
+          img.src = url;
         });
-        $("more").hidden = showAll || !!q;
-      };
-      $("homeFilter").addEventListener("input", applyFilter);
-      $("more").addEventListener("click", () => { showAll = true; applyFilter(); });
-      applyFilter();
+      }), { rootMargin: "120px" });
+      root.querySelectorAll("[data-art]").forEach(el => _cardObs.observe(el));
     }
 
     // 추천 곡 고르기 → 가사 불러와 저장 → 학습 화면
@@ -469,6 +721,8 @@
       history.replaceState(null, "", "index.html?song=" + encodeURIComponent(id));
       s.vocab = buildVocab(tokenizer, s.lines, s.vocab || {});   // 기존 뜻은 유지하고 빠진 단어만 추가
       saveSong(s);
+      addRecent(id);                                      // 🕘 최근 본 곡 맨 앞으로
+      refreshList("s:" + id);
       showSong(s);
       fillTranslations(s);
     }
@@ -488,12 +742,19 @@
         <div class="sc-art" id="scArt" style="background:${bg}">
           <span class="sc-ch" style="color:${fg}">${esc(first)}</span>${ONIGIRI_SVG.replace('class="oni"', 'class="sc-oni"')}
         </div>
+        <button id="myStar" class="mystar ${inMyList(s.id) ? "on" : ""}" aria-pressed="${inMyList(s.id)}">${inMyList(s.id) ? "★ 학습 목록에 있음" : "☆ 학습 목록에 담기"}</button>
         <div class="sc-text">
           <div class="sc-tag">${artistKo ? `<span class="k" style="background:${bg};color:${fg}">${esc(artistKo)}</span>` : ""}<span class="j">${esc(artist)}</span></div>
           <h2 class="sc-ko">${esc(ko || s.title)}</h2>
           ${ko && ko !== s.title ? `<div class="sc-ja" lang="ja">${esc(s.title)}</div>` : ""}
           ${showKana ? `<div class="sc-kana" lang="ja">${esc(kana)}</div>` : ""}
         </div>`;
+      $("myStar").addEventListener("click", () => {
+        const on = toggleMyList(s.id);
+        $("myStar").classList.toggle("on", on); $("myStar").setAttribute("aria-pressed", on);
+        $("myStar").textContent = on ? "★ 학습 목록에 있음" : "☆ 학습 목록에 담기";
+        refreshList("s:" + s.id);
+      });
       // 앨범 표지: 찾으면 사진으로 바꾸고, 못 찾으면 파스텔 표지 그대로
       findArtwork(s.id, s.title, artist, true).then(url => {
         if (!url || !song || song.id !== s.id) return;
@@ -506,11 +767,14 @@
     function showSong(s) {
       song = s; lastActive = null; loopLine = null; syncTarget = null;
       followEl = null; browsing = false; prevAt = 0; $("backToLine").hidden = true;
+      rangePick = 0; rangeTmp = null; rangePaused = false; rangeCount = 0; wantSince = 0; $("vhelp").hidden = true;
+      playedOnce = false;
+      scrollTo({ top: 0, behavior: "auto" });            // 곡을 열면 맨 위(곡 정보·영상)부터
       $("vmsg").textContent = "";
       $("status").textContent = "";
       showSync();
       $("sync").hidden = !song.lines.some(l => l.start != null);
-      $("ytSearch").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(song.title + " " + (song.artist || ""));
+      $("ytSearch").href = ytSearchUrl();
       $("url").value = song.youtubeId ? "https://youtu.be/" + song.youtubeId : "";
 
       renderSongCard(s);
@@ -530,22 +794,31 @@
       });
       $("song").innerHTML = html;
       reserveGutter();
+      if ($("mode").value === "range" && !s.range) rangePick = 1;
+      drawRange();
 
       document.querySelectorAll(".card").forEach(card => {
         // 카드 누르기: 그 줄로 이동 (한 줄 반복 모드면 그 줄을 반복)
+        // 초록 버튼: 이 줄을 싱크 맞출 줄로 설정 (싱크 조절 탭이 열렸을 때만 보임)
+        card.querySelector(".syncpick")?.addEventListener("click", e => {
+          e.stopPropagation();
+          syncTarget = +card.dataset.i; showSync();
+          document.querySelectorAll(".card.synctarget").forEach(c => c.classList.remove("synctarget"));
+          card.classList.add("synctarget");
+          $("tapHint").textContent = `${song.lines[syncTarget].no}번째 줄을 부르기 시작할 때 버튼을 누르세요.`;
+        });
+        // '▶ 이 줄부터' 버튼: 싱크 조절·구간 고르기 중에도 항상 그 줄부터 재생
+        card.querySelector(".from")?.addEventListener("click", e => {
+          e.stopPropagation();
+          playFromLine(card);
+        });
         card.addEventListener("click", e => {
-          if (e.target.closest("details, .ko")) return;
+          if (e.target.closest("details, .ko, .from")) return;
           const line = song.lines[card.dataset.i];
-          if (syncOpen && line.start != null) {                 // 싱크 조절 중: 이 줄을 맞출 줄로 고르기
-            syncTarget = +card.dataset.i; showSync();
-            $("tapHint").textContent = `${syncTarget + 1}번째 줄을 부르기 시작할 때 버튼을 누르세요.`;
-            return;
-          }
-          if ($("mode").value === "line") setLoop(+card.dataset.i);
-          if (player && player.seekTo && line.start != null) {
-            player.seekTo(vStart(+card.dataset.i), true);
-            player.playVideo();
-          }
+          if (syncOpen) return;                                  // 싱크 조절 중: 초록 버튼으로만 맞출 줄을 고름
+          if (pickRangeLine(+card.dataset.i)) return;            // 구간 반복: 시작·끝 줄 고르는 중
+          if (line.start == null) return;
+          playFromLine(card);
         });
         // 단어 풀이는 펼칠 때 만든다 (처음 화면을 빨리 띄우기 위해)
         card.querySelector("details").addEventListener("toggle", e => {
@@ -633,10 +906,7 @@
     addEventListener("resize", layoutDock);
     $("dClose").addEventListener("click", () => { dockClosed = true; layoutDock(); });
     $("dockOpen").addEventListener("click", () => { dockClosed = false; layoutDock(); followNow(); });
-    $("dPlay").addEventListener("click", () => {
-      if (!player || !player.getPlayerState) return;
-      player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo();
-    });
+
 
     // ===================== 지금 줄 따라가기 =====================
     // 직접 스크롤(휠·터치·키보드)하면 자동 스크롤을 잠시 멈추고 '지금 줄로 돌아가기' 버튼을 보여줌.
@@ -650,7 +920,7 @@
     addEventListener("wheel", userScrolled, { passive: true });
     addEventListener("touchmove", userScrolled, { passive: true });
     addEventListener("keydown", e => {
-      if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key) && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) userScrolled();
+      if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key) && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) userScrolled();
     });
     // 스크롤바를 직접 끌 때
     addEventListener("pointerdown", e => { if (e.target === document.documentElement || e.clientX > document.documentElement.clientWidth) userScrolled(); });
@@ -662,6 +932,147 @@
                                 block: document.body.classList.contains("docked") && isPhone() ? "start" : "center" });
     }
     $("backToLine").addEventListener("click", () => followNow(true));
+
+    // 그 줄부터 재생 (음악과 화면이 함께 그 줄로)
+    function playFromLine(card) {
+      const i = +card.dataset.i;
+      if (song.lines[i].start == null) return;
+      card.classList.remove("tapflash"); void card.offsetWidth; card.classList.add("tapflash");
+      if ($("mode").value === "line") setLoop(i);
+      if (player && player.seekTo) {
+        seekTo(vStart(i));
+        player.playVideo(); wantSince = wantSince || Date.now();
+      }
+    }
+
+    // ===================== 재생 버튼 줄 · 시간 이동 =====================
+    const typing = el => /INPUT|SELECT|TEXTAREA/.test(el.tagName) || el.isContentEditable;
+    let wantSince = 0;                                   // 재생을 눌렀는데 아직 시작 안 된 시각 (10초 넘으면 도움말)
+    function togglePlay() {
+      if (!player || !player.getPlayerState) return;
+      if (player.getPlayerState() === 1) player.pauseVideo();
+      else { player.playVideo(); wantSince = wantSince || Date.now(); }
+    }
+    let toastTimer = 0;
+    function toast(msg) {
+      $("toast").textContent = msg; $("toast").hidden = false;
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, 1100);
+    }
+    // 시간 이동: 0초 아래·끝 0.5초 전 넘지 않게. 이동한 위치로 지금 줄·반복 구간을 다시 맞춤
+    function seekTo(t, label) {
+      if (!player || !player.seekTo) return;
+      const dur = player.getDuration ? player.getDuration() : 0;
+      t = Math.max(0, dur > 1 ? Math.min(t, dur - 0.5) : t);
+      player.seekTo(t, true);
+      retarget(t);
+      if (label) toast(`${label} · ${fmt(t)}`);
+    }
+    function seekBy(d) {
+      if (!player || !player.getCurrentTime) return;
+      seekTo(player.getCurrentTime() + d, `${Math.abs(d)}초 ${d < 0 ? "뒤로" : "앞으로"}`);
+    }
+    // 그 시간에 부르는 줄 (없으면 곧 나올 다음 줄)
+    function lineAt(t) {
+      let i = song.lines.findIndex((l, k) => l.start != null && t >= vStart(k) && t < vEnd(k));
+      if (i < 0) i = song.lines.findIndex((l, k) => l.start != null && vStart(k) > t);
+      return i;
+    }
+    function retarget(t) {
+      if (!song) return;
+      const i = lineAt(t);
+      if (lastActive) lastActive.classList.remove("active");
+      lastActive = i >= 0 ? document.querySelector(`.card[data-i="${i}"]`) : null;   // 절 반복이 예전 절로 되돌리지 않게
+      if ($("mode").value === "line") setLoop(i >= 0 ? i : null);                  // 한 줄 반복: 이동한 줄을 반복
+      if ($("mode").value === "range" && song.range && !rangePick) {
+        const inside = t >= vStart(song.range.a) - 0.5 && t < vEnd(song.range.b);
+        rangePaused = !inside; drawRange();
+      }
+      prevVt = t; prevAt = Date.now();                   // 버튼으로 옮긴 건 따로 '점프'로 세지 않게
+      followNow(true);
+    }
+    document.addEventListener("click", e => {
+      const sk = e.target.closest("[data-skip]");
+      if (sk) { seekBy(+sk.dataset.skip); return; }
+      if (e.target.closest(".ctl .pp")) togglePlay();
+    });
+    // 진행 막대 누르기 → 그 위치로
+    $("pbar").addEventListener("click", e => {
+      if (!player || !player.getDuration) return;
+      const r = $("pbar").getBoundingClientRect();
+      seekTo((e.clientX - r.left) / r.width * player.getDuration(), "이동");
+    });
+    // 컴퓨터 키보드: ←/→ 5초, Shift+←/→ 10초, 스페이스 재생/멈춤 (글 쓰는 중에는 꺼짐)
+    addEventListener("keydown", e => {
+      if (!song || $("study").hidden || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); seekBy((e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 5)); }
+      else if (e.key === " " && !e.target.closest("button, summary, a")) { e.preventDefault(); togglePlay(); }
+      else if (e.key === "Enter" && e.target.classList.contains("card")) e.target.click();
+    });
+
+    // ===================== YouTube로 열기 (마지막 수단) =====================
+    // 영상이 있으면 지금 시간부터, 없으면 '제목 + 가수'로 검색
+    function ytUrl() {
+      if (!song) return "https://www.youtube.com/";
+      const t = player && player.getCurrentTime ? Math.floor(player.getCurrentTime()) : 0;
+      return song.youtubeId ? `https://www.youtube.com/watch?v=${encodeURIComponent(song.youtubeId)}${t > 1 ? "&t=" + t + "s" : ""}`
+                            : "https://www.youtube.com/results?search_query=" + encodeURIComponent(`${song.title} ${song.artist || ""}`);
+    }
+    const ytSearchUrl = () => "https://www.youtube.com/results?search_query=" + encodeURIComponent(`${song.title} ${song.artist || ""}`);
+    ["ytOpen", "dYt", "vhOpen"].forEach(id => ["pointerdown", "focus", "mouseover"].forEach(ev =>
+      $(id).addEventListener(ev, () => { $(id).href = ytUrl(); })));
+    $("vhSearch").addEventListener("pointerdown", () => { $("vhSearch").href = ytSearchUrl(); });
+    function showVideoHelp(msg) {
+      $("vhelpMsg").textContent = msg;
+      $("vhSearch").href = ytSearchUrl(); $("vhOpen").href = ytUrl();
+      $("vhelp").hidden = false;
+    }
+    $("vhNext").addEventListener("click", () => { $("vhelp").hidden = true; wantSince = Date.now(); $("nextVideo").click(); });
+
+    // ===================== 구간 반복 =====================
+    // 학습 모드 '구간 반복' → 시작 줄 → 끝 줄 누르기. 고른 구간은 곡마다 기억
+    let rangePick = 0, rangeTmp = null, rangePaused = false, rangeCount = 0;
+    function drawRange() {
+      const on = $("mode").value === "range";
+      document.body.classList.toggle("rpick1", on && rangePick === 1);
+      document.body.classList.toggle("rpick2", on && rangePick === 2);
+      document.querySelectorAll("#song .card").forEach(c => { c.classList.remove("inrange"); c.querySelector(".rtag")?.remove(); });
+      $("rangeBar").hidden = !on;
+      if (!on) return;
+      const r = song && song.range;
+      if (rangePick === 1) { $("rangeBar").innerHTML = `🔁 <b>시작 줄을 눌러 주세요</b><span class="rb-btns"><button class="x" data-r="off">반복 끄기</button></span>`; }
+      else if (rangePick === 2) {
+        $("rangeBar").innerHTML = `🔁 <b>끝 줄을 눌러 주세요</b><span>한 줄만 반복하려면 같은 줄을 한 번 더</span><span class="rb-btns"><button class="x" data-r="off">반복 끄기</button></span>`;
+        const c = document.querySelector(`.card[data-i="${rangeTmp}"]`);
+        if (c) { c.classList.add("inrange"); c.insertAdjacentHTML("beforeend", '<span class="rtag">시작</span>'); }
+      } else if (r) {
+        for (let k = r.a; k <= r.b; k++) document.querySelector(`.card[data-i="${k}"]`)?.classList.add("inrange");
+        document.querySelector(`.card[data-i="${r.a}"]`)?.insertAdjacentHTML("beforeend", `<span class="rtag">${r.a === r.b ? "반복" : "시작"}</span>`);
+        if (r.b !== r.a) document.querySelector(`.card[data-i="${r.b}"]`)?.insertAdjacentHTML("beforeend", '<span class="rtag">끝</span>');
+        const label = r.a === r.b ? `${song.lines[r.a].no}번째 줄` : `${song.lines[r.a].no}~${song.lines[r.b].no}번째 줄`;
+        $("rangeBar").innerHTML = rangePaused
+          ? `⏸ <b>구간 밖이에요</b><span>${label}</span><span class="rb-btns"><button data-r="back">구간으로 돌아가기</button><button class="x" data-r="off">반복 끄기</button></span>`
+          : `🔁 <b>${label} 반복 중</b><span>${fmt(vStart(r.a))} ~ ${fmt(vEnd(r.b))}${rangeCount ? ` · ${rangeCount + 1}번째` : ""}</span>
+             <span class="rb-btns"><button data-r="again">다시 고르기</button><button class="x" data-r="off">반복 끄기</button></span>`;
+      }
+    }
+    $("rangeBar").addEventListener("click", e => {
+      const b = e.target.closest("[data-r]"); if (!b) return;
+      if (b.dataset.r === "off") { $("mode").value = "all"; $("mode").dispatchEvent(new Event("change")); }
+      if (b.dataset.r === "again") { rangePick = 1; rangeTmp = null; delete song.range; saveSong(song); drawRange(); }
+      if (b.dataset.r === "back" && song.range) { rangePaused = false; seekTo(vStart(song.range.a)); player?.playVideo?.(); drawRange(); }
+    });
+    // 줄을 눌렀을 때 구간 고르기 (고르는 중이면 true)
+    function pickRangeLine(i) {
+      if ($("mode").value !== "range" || !rangePick) return false;
+      if (song.lines[i].start == null) return true;
+      if (rangePick === 1) { rangeTmp = i; rangePick = 2; drawRange(); return true; }
+      const a = Math.min(rangeTmp, i), b = Math.max(rangeTmp, i);
+      song.range = { a, b }; saveSong(song);
+      rangePick = 0; rangePaused = false; rangeCount = 0;
+      drawRange();
+      seekTo(vStart(a)); player?.playVideo?.();
+      return true;
+    }
 
     // ===================== 영상 자동 찾기 =====================
     async function autoVideo(s) {
@@ -722,8 +1133,9 @@
       const words = analyze(tokenizer, line.jp);
       const ruby = words.map(w => makeRuby(w.surface, w.reading)).join("");
       const kana = words.map(w => w.say || w.reading).join("");
-      return `<div class="card" data-i="${i}">
-        <div class="no">${line.no}번째 줄${line.start != null ? " · " + fmt(line.start) : ""}</div>
+      return `<div class="card${line.start != null ? " timed" : ""}" data-i="${i}" tabindex="0">
+        <div class="no">${line.no}번째 줄${line.start != null ? " · " + fmt(line.start) : ""}${line.start != null ? `<button class="from" aria-label="${line.no}번째 줄부터 재생">▶ 이 줄부터</button>` : ""}</div>
+        ${line.start != null ? `<button class="syncpick" aria-label="${line.no}번째 줄을 싱크 맞출 줄로 설정">해당 버튼을 누르면 싱크 맞출 줄로 설정</button>` : ""}
         <div class="jp">${ruby}</div>
         <div class="kana">${esc(kana)}</div>
         <div class="ko ${line.ko ? "" : "empty"}">${line.ko ? esc(line.ko) : "해석을 자동 번역하는 중…"}</div>
@@ -764,14 +1176,15 @@
             ${w.steps && w.steps.length ? `<br>${esc(w.potential || w.base)} ${w.steps.map(x => `→ <b>${esc(x.split(" ")[0])}</b> <span>${esc(x.slice(x.indexOf(" ") + 1))}</span>`).join(" ")}`
               : FORM[w.form] ? `<br>${esc(FORM[w.form])}` : ""}</div>` : "";
         return `<tr class="${w.pos === "助詞" ? "gram" : ""}">
-          <td class="w">${esc(isYougen(w) ? w.base : w.surface)}${w.nominal ? `<div class="en">${esc(w.nominal[0])} + ${esc(w.nominal[1])} → ${NOMINAL[w.nominal[1]]}</div>` : ""}${w.compound ? `<div class="en">복합동사 ${esc(w.compound.join(" + "))}</div>` : ""}${w.potential ? `<div class="en">${esc(w.potential)}의 가능형</div>` : ""}</td>
-          <td class="r">${isYougen(w) && w.surface !== w.base
-              ? `${esc(baseReading)}${hasKanji(h.surface) ? `<div><button class="rd" data-s="${esc(h.surface)}" data-r="${esc(h.reading)}" title="가사 속 읽기(후리가나) 고치기">✎ 읽기 고치기</button></div>` : ""}`
-              : hasKanji(h.surface) ? `<button class="rd" data-s="${esc(h.surface)}" title="읽기 고치기">${esc(w.reading)} ✎</button>` : esc(w.reading)}
+          <td class="w"><span lang="ja">${esc(isYougen(w) ? w.base : w.surface)}</span>
+            <div class="wkana" lang="ja">${isYougen(w) && w.surface !== w.base
+              ? `${esc(baseReading)}${hasKanji(h.surface) ? ` <button class="rd" data-s="${esc(h.surface)}" data-r="${esc(h.reading)}" title="가사 속 읽기(후리가나) 고치기">✎</button>` : ""}`
+              : hasKanji(h.surface) ? `<button class="rd" data-s="${esc(h.surface)}" title="읽기(후리가나) 고치기">${esc(w.reading)} ✎</button>` : esc(w.reading)}</div>
             ${LYRIC_READINGS[h.surface] && LYRIC_READINGS[h.surface] !== h.reading
               ? `<div><button class="alt" data-s="${esc(h.surface)}" data-r="${LYRIC_READINGS[h.surface]}" title="가사에서 자주 쓰는 읽기로 바꾸기">노래에선 ${LYRIC_READINGS[h.surface]}?</button></div>` : ""}
             ${alts.map(([r, am]) => `<div><button class="alt" data-s="${esc(h.surface)}" data-r="${esc(r)}" title="${esc(am)}">다른 읽기: ${esc(r)}?</button></div>`).join("")}
-            ${w.say ? `<div class="en" style="color:var(--pink)">읽을 때 ${PARTICLE_SAY[w.surface][1]}</div>` : ""}</td>
+            ${w.nominal ? `<div class="en">${esc(w.nominal[0])} + ${esc(w.nominal[1])} → ${NOMINAL[w.nominal[1]]}</div>` : ""}${w.compound ? `<div class="en">복합동사 ${esc(w.compound.join(" + "))}</div>` : ""}${w.potential ? `<div class="en">${esc(w.potential)}의 가능형</div>` : ""}</td>
+          <td class="r hgr">${esc(hangulOf(w.base, isYougen(w) ? baseReading : toHiragana(w.reading)))}</td>
           <td>${esc(posName(w))}${tr ? `<div class="en">${TRANS_KO[tr]}</div>` : ""}</td>
           <td>${m ? esc(m) : '<span class="none">' + (translating === song.id ? "번역 중…" : "뜻 미등록") + "</span>"}
             ${w.ctx && w.ctx.expr ? `<div class="steps">표현 <b>${esc(w.ctx.expr.split(":")[0])}</b> <span>${esc(w.ctx.expr.split(":").slice(1).join(":"))}</span></div>` : ""}
@@ -785,7 +1198,7 @@
             data-meaning="${esc(m)}" data-line="${esc(line.jp)}">${saved ? "★" : "☆"}</button>`}</td></tr>`;
       }).join("");
       card.querySelector(".words").innerHTML =
-        `<table><tr><th>단어</th><th>읽기</th><th>품사</th><th>뜻</th><th>저장</th></tr>${rows}</table>`;
+        `<table><tr><th>단어</th><th>읽기 (한글)</th><th>품사</th><th>뜻</th><th>저장</th></tr>${rows}</table>`;
       // 활용된 꼴 전체를 번역 (知らなかった → 몰랐다). 번역은 저장해 두어서 다음엔 바로 나옴
       card.querySelectorAll(".conj").forEach(async el => {
         try { el.querySelector("span").textContent = await translate(el.dataset.jp); }
@@ -902,6 +1315,9 @@
     }
     // 탭에 지금 구간·보정값·다음 줄 표시
     function showSync() {
+      // 싱크 맞출 줄로 고른 카드의 초록 버튼을 진하게
+      document.querySelectorAll(".card.synctarget").forEach(c => c.classList.remove("synctarget"));
+      if (syncTarget != null) document.querySelector(`.card[data-i="${syncTarget}"]`)?.classList.add("synctarget");
       if (!song) return;
       const i = activeIndex(), k = segOf(i), v = offAt(i);
       $("offsetVal").textContent = (v > 0 ? "+" : "") + v.toFixed(1);
@@ -951,6 +1367,7 @@
     });
     $("syncHandle").addEventListener("click", () => {
       syncOpen = !syncOpen;
+      document.body.classList.toggle("syncing", syncOpen);
       syncTarget = null;
       showSync();
       $("syncBody").hidden = !syncOpen;
@@ -969,11 +1386,15 @@
     const HINTS = {
       all: "가사와 노래가 안 맞으면 오른쪽 '싱크 조절' 탭을 열어요.",
       verse: "지금 부르는 절이 끝나면 그 절 처음으로 돌아가 반복해요.",
-      line: "반복할 가사 카드를 눌러요. 그 줄만 계속 반복돼요."
+      line: "반복할 가사 카드를 눌러요. 그 줄만 계속 반복돼요.",
+      range: "시작 줄과 끝 줄을 차례로 누르면 그 사이를 계속 반복해요. 고른 구간은 곡마다 기억해요."
     };
     $("mode").addEventListener("change", () => {
       $("modeHint").textContent = HINTS[$("mode").value];
       setLoop($("mode").value === "line" && lastActive ? +lastActive.dataset.i : null);
+      rangePick = $("mode").value === "range" && song && !song.range ? 1 : 0;
+      rangePaused = false; rangeCount = 0;
+      drawRange();
     });
 
     function setLoop(i) {
@@ -995,6 +1416,7 @@
             // 재생이 막힌 영상이면 다음 후보로 자동 교체
             if ([100, 101, 150].includes(e.data) && song && nextCandidate("이 영상은 재생이 막혀 있어서 다른 영상으로 바꿨어요.")) return;
             $("vmsg").textContent = `오류 ${e.data}: ${YT_ERRORS[e.data] || "재생할 수 없는 영상이에요."}`;
+            showVideoHelp("이 영상은 여기서 재생할 수 없어요. 다른 영상으로 바꿔 보세요.");
           }
         }
       });
@@ -1008,8 +1430,10 @@
     });
 
     $("del").addEventListener("click", async () => {
-      if (!song || !confirm(`'${song.title}'을(를) 내 학습 목록에서 지울까요?`)) return;
+      if (!song || !confirm(`'${song.title}'의 저장된 가사·번역·싱크 기록을 지울까요? (다시 열면 새로 불러와요)`)) return;
       deleteSong(song.id);
+      writeStore(KEY_RECENT, getRecent().filter(x => x !== song.id));
+      writeStore(KEY_MYLIST, getMyList().filter(x => x !== song.id));
       await refreshList();
       showHome();
     });
@@ -1018,11 +1442,41 @@
     setInterval(() => {
       if (!player || !player.getCurrentTime || !song) return;
       const vt = player.getCurrentTime();                  // 영상 시간
+      const dur = player.getDuration ? player.getDuration() : 0;
+      const now = Date.now(), state = player.getPlayerState ? player.getPlayerState() : 1;
       $("time").textContent = "재생 위치 " + fmt(vt);
-      if (!$("dock").hidden) {
-        $("dTime").textContent = fmt(vt) + (player.getDuration ? " / " + fmt(player.getDuration()) : "");
-        $("dPlay").textContent = player.getPlayerState && player.getPlayerState() === 1 ? "⏸ 멈춤" : "▶ 재생";
+      // 진행 막대·시간·재생 버튼 모양 (박스와 고정 칸 모두)
+      $("tCur").textContent = fmt(vt); $("tDur").textContent = dur ? fmt(dur) : "0:00";
+      $("pfill").style.width = dur ? Math.min(100, vt / dur * 100) + "%" : "0";
+      document.querySelectorAll(".ctl .pp").forEach(b => {
+        const playing = state === 1;
+        b.textContent = playing ? "⏸" : "▶"; b.setAttribute("aria-label", playing ? "멈춤" : "재생");
+      });
+      if (!$("dock").hidden) $("dTime").textContent = fmt(vt) + (dur ? " / " + fmt(dur) : "");
+      // 재생을 눌렀는데 10초 넘게 시작되지 않으면(광고·로딩·막힘) 도움말
+      let firstPlay = false;
+      if (state === 1) { wantSince = 0; $("vhelp").hidden = true; if (!playedOnce) firstPlay = true; playedOnce = true; }
+      else if (state === 3 || state === -1) { if (!wantSince && prevState === 1) wantSince = now; }
+      else if (state === 2 || state === 0) wantSince = 0;
+      if (wantSince && now - wantSince > 10000 && $("vhelp").hidden)
+        showVideoHelp("영상이 10초 넘게 시작되지 않아요. 광고나 로딩이 길거나, 이 사이트에서 재생이 막혔을 수 있어요.");
+
+      // 영상 위치를 옮겼는지(0.2초마다 확인하는데 시간이 2초 넘게 튀면), 멈췄다가 다시 재생했는지
+      //   → 먼저 지금 줄·반복 구간을 이동한 위치 기준으로 맞춰서, 반복이 예전 구간으로 되돌리지 않게
+      const expect = prevVt + (prevState === 1 ? (now - prevAt) / 1000 * (player.getPlaybackRate ? player.getPlaybackRate() : 1) : 0);
+      const jumped = prevAt && Math.abs(vt - expect) > 2;
+      const resumed = prevState !== 1 && state === 1 && prevAt;
+      prevVt = vt; prevAt = now; prevState = state;
+      if (jumped && !loopSeeking) {
+        const k = lineAt(vt);
+        if (lastActive) lastActive.classList.remove("active");
+        lastActive = k >= 0 ? document.querySelector(`.card[data-i="${k}"]`) : null;
+        if ($("mode").value === "line") setLoop(k >= 0 ? k : null);
+        if ($("mode").value === "range" && song.range && !rangePick) {
+          rangePaused = !(vt >= vStart(song.range.a) - 0.5 && vt < vEnd(song.range.b)); drawRange();
+        }
       }
+      loopSeeking = false;
 
       // 지금 부르는 줄: 구간 보정을 더한 시작~끝 사이에 영상 시간이 있는 줄
       const i = song.lines.findIndex((l, k) => l.start != null && vt >= vStart(k) && vt < vEnd(k));
@@ -1030,21 +1484,19 @@
 
       // 한 줄 반복: 줄 끝을 지나면 줄 처음으로
       if (mode === "line" && loopLine != null) {
-        if (vt >= vEnd(loopLine) || vt < vStart(loopLine) - 1) { player.seekTo(vStart(loopLine), true); return; }
+        if (vt >= vEnd(loopLine)) { loopSeeking = true; player.seekTo(vStart(loopLine), true); return; }
       }
       // 절 반복: 지금 절의 마지막 줄이 끝나면 절 처음으로
       if (mode === "verse" && lastActive) {
         const verse = song.lines[activeIndex()].verse;
         const idx = song.lines.map((l, k) => k).filter(k => song.lines[k].verse === verse);
-        if (vt >= vEnd(idx[idx.length - 1])) { player.seekTo(vStart(idx[0]), true); return; }
+        if (vt >= vEnd(idx[idx.length - 1]) && vt < vEnd(idx[idx.length - 1]) + 1.5) { loopSeeking = true; player.seekTo(vStart(idx[0]), true); return; }
       }
-
-      // 영상 위치를 옮겼는지(0.2초마다 확인하는데 시간이 2초 넘게 튀면), 멈췄다가 다시 재생했는지
-      const now = Date.now(), state = player.getPlayerState ? player.getPlayerState() : 1;
-      const expect = prevVt + (prevState === 1 ? (now - prevAt) / 1000 * (player.getPlaybackRate ? player.getPlaybackRate() : 1) : 0);
-      const jumped = prevAt && Math.abs(vt - expect) > 2;
-      const resumed = prevState !== 1 && state === 1 && prevAt;
-      prevVt = vt; prevAt = now; prevState = state;
+      // 구간 반복: 끝 줄이 끝나면 시작 줄로 (구간 밖으로 옮겼으면 잠깐 멈춤)
+      if (mode === "range" && song.range && !rangePick && !rangePaused) {
+        const A = vStart(song.range.a), B = vEnd(song.range.b);
+        if (vt >= B) { loopSeeking = true; rangeCount++; player.seekTo(A, true); drawRange(); return; }
+      }
 
       const found = i >= 0 ? document.querySelector(`.card[data-i="${i}"]`) : null;
       // 가사가 없는 구간(전주·간주): 곧 나올 다음 줄을 보여줌 (첫 줄 전이면 첫 줄)
@@ -1073,6 +1525,8 @@
       // 화면 따라가기: 직접 둘러보는 중이면 기다렸다가(8초), 위치를 옮기거나 다시 재생하면 바로
       const moved = target && target !== followEl;
       followEl = target || followEl;
+      if (!playedOnce) return;                            // 재생 전: 화면은 맨 위 그대로
+      if (firstPlay && !browsing && $("autoScroll").checked) { followNow(false); return; }   // 처음 재생할 때 지금 줄로
       if (browsing && (jumped || resumed || now - browseAt > 8000)) followNow(true);
       else if (!browsing && moved && $("autoScroll").checked) followNow(false);
       else if (browsing && followEl) $("backToLine").hidden = false;

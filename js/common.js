@@ -306,7 +306,7 @@ function transOf(dict, base, reading) {
   if (k) { const hit = (reading && k.find(([r]) => r.split(",").includes(reading))) || k[0]; return hit[2] || ""; }
   return (dict.t || {})[base] || "";
 }
-const TRANS_KO = { i: "자동사 (~이/가 ~하다)", t: "타동사 (~을/를 ~하다)", it: "자동사·타동사 둘 다" };
+const TRANS_KO = { i: "자동사", t: "타동사", it: "자동사·타동사" };
 
 // 4. 같은 한자, 다른 읽기: 사전에서 자동으로 찾으면 강(強い)→こわい 같은 드문 읽기까지 나와서,
 //    가사에서 실제로 헷갈리는 말만 직접 골라 둠 (기본형 → 가능한 읽기들)
@@ -1170,6 +1170,197 @@ function watchArtBoxes(root, catalogList) {
   root.querySelectorAll(".lart").forEach(b => _artObserver.observe(b));
 }
 
+// =====================================================================
+// 내 학습 목록(직접 담은 곡) · 최근 본 곡(자동, 최근 10곡 저장 · 곡 선택 칸에는 5곡)
+//   곡 데이터(가사·번역·싱크)는 지금처럼 열어 본 곡을 모두 저장해 두고(다시 열 때 빠르게),
+//   목록에 보이는 것만 둘로 나눔
+// =====================================================================
+const KEY_MYLIST = "jls.mylist", KEY_RECENT = "jls.recent";
+const getMyList = () => readStore(KEY_MYLIST, []);
+const getRecent = () => readStore(KEY_RECENT, []);
+const inMyList = id => getMyList().includes(id);
+function toggleMyList(id) {
+  const l = getMyList(), i = l.indexOf(id);
+  if (i >= 0) l.splice(i, 1); else l.unshift(id);
+  writeStore(KEY_MYLIST, l);
+  return i < 0;                                       // true = 방금 담음
+}
+function addRecent(id) {
+  const l = getRecent().filter(x => x !== id);
+  l.unshift(id);
+  writeStore(KEY_RECENT, l.slice(0, 10));             // 첫 화면은 10곡, 곡 선택 칸은 그중 5곡
+}
+// 한 번만: 예전 '내 학습 목록'(열어 본 곡 전부)을 '최근 본 곡'으로 옮김. 학습 목록은 빈 상태로 시작
+async function migrateLists() {
+  if (!localStorage.getItem("jls.cleanup12")) {           // 한 번만: 학습 목록·최근 본 곡을 모두 비우고 새로 시작
+    writeStore(KEY_MYLIST, []); writeStore(KEY_RECENT, []);
+    localStorage.setItem("jls.cleanup11", "1"); localStorage.setItem("jls.cleanup12", "1");
+  }
+  if (localStorage.getItem("jls.cleanup11")) return;
+  if (!localStorage.getItem(KEY_RECENT)) writeStore(KEY_RECENT, Object.keys(readStore("jls.songs", {})).slice(-10).reverse());
+  if (!localStorage.getItem(KEY_MYLIST)) writeStore(KEY_MYLIST, []);
+  localStorage.setItem("jls.cleanup11", "1");
+}
+
+// =====================================================================
+// 한글 독음 (발음 그대로): たべる → 타베루, とうきょう → 토오쿄오, いっしょ → 잇쇼
+//   작은 っ는 받침 ㅅ, ん은 받침 ㄴ, 장음(ー)은 앞 모음을 한 번 더
+// =====================================================================
+const KANA_KO = {
+  あ:"아",い:"이",う:"우",え:"에",お:"오",か:"카",き:"키",く:"쿠",け:"케",こ:"코",さ:"사",し:"시",す:"스",せ:"세",そ:"소",
+  た:"타",ち:"치",つ:"츠",て:"테",と:"토",な:"나",に:"니",ぬ:"누",ね:"네",の:"노",は:"하",ひ:"히",ふ:"후",へ:"헤",ほ:"호",
+  ま:"마",み:"미",む:"무",め:"메",も:"모",や:"야",ゆ:"유",よ:"요",ら:"라",り:"리",る:"루",れ:"레",ろ:"로",わ:"와",ゐ:"이",ゑ:"에",を:"오",
+  が:"가",ぎ:"기",ぐ:"구",げ:"게",ご:"고",ざ:"자",じ:"지",ず:"즈",ぜ:"제",ぞ:"조",だ:"다",ぢ:"지",づ:"즈",で:"데",ど:"도",
+  ば:"바",び:"비",ぶ:"부",べ:"베",ぼ:"보",ぱ:"파",ぴ:"피",ぷ:"푸",ぺ:"페",ぽ:"포",ゔ:"부",
+  ぁ:"아",ぃ:"이",ぅ:"우",ぇ:"에",ぉ:"오",ゃ:"야",ゅ:"유",ょ:"요",ゎ:"와"
+};
+const KANA_KO2 = {   // 두 글자 소리 (きゃ 등, 외래어 소리 포함)
+  きゃ:"캬",きゅ:"큐",きょ:"쿄",しゃ:"샤",しゅ:"슈",しょ:"쇼",ちゃ:"차",ちゅ:"추",ちょ:"초",にゃ:"냐",にゅ:"뉴",にょ:"뇨",
+  ひゃ:"햐",ひゅ:"휴",ひょ:"효",みゃ:"먀",みゅ:"뮤",みょ:"묘",りゃ:"랴",りゅ:"류",りょ:"료",ぎゃ:"갸",ぎゅ:"규",ぎょ:"교",
+  じゃ:"자",じゅ:"주",じょ:"조",ぢゃ:"자",ぢゅ:"주",ぢょ:"조",びゃ:"뱌",びゅ:"뷰",びょ:"뵤",ぴゃ:"퍄",ぴゅ:"퓨",ぴょ:"표",
+  ふぁ:"화",ふぃ:"휘",ふぇ:"훼",ふぉ:"훠",てぃ:"티",でぃ:"디",とぅ:"투",どぅ:"두",うぃ:"위",うぇ:"웨",うぉ:"워",
+  ゔぁ:"바",ゔぃ:"비",ゔぇ:"베",ゔぉ:"보",しぇ:"셰",じぇ:"제",ちぇ:"체",つぁ:"차",いぇ:"예",くぁ:"콰"
+};
+const _HB = 0xac00;
+const _jong = (syl, t) => { const c = syl.charCodeAt(0) - _HB; return c >= 0 && c < 11172 && c % 28 === 0 ? String.fromCharCode(syl.charCodeAt(0) + t) : null; };
+const _vowelOf = syl => { const c = syl.charCodeAt(0) - _HB; if (c < 0 || c >= 11172) return ""; return "아애야얘어에여예오와왜외요우워웨위유으의이"[Math.floor((c % 588) / 28)]; };
+function kanaToHangul(kana) {
+  const h = toHiragana(String(kana || ""));
+  const out = [];
+  for (let i = 0; i < h.length; i++) {
+    const two = h.slice(i, i + 2);
+    if (KANA_KO2[two]) { out.push(KANA_KO2[two]); i++; continue; }
+    const ch = h[i];
+    if (ch === "っ") { const p = out.length && _jong(out[out.length - 1], 19); if (p) out[out.length - 1] = p; continue; }   // 받침 ㅅ
+    if (ch === "ん") { const p = out.length && _jong(out[out.length - 1], 4); if (p) out[out.length - 1] = p; else out.push("응"); continue; }   // 받침 ㄴ
+    if (ch === "ー") { const v = out.length && _vowelOf(out[out.length - 1]); if (v) out.push(v); continue; }   // 장음: 앞 모음 반복
+    // 장음처럼 읽히는 모음: お단+う → 오, え단+い → 에 (とう → 토오, めい → 메에)
+    const pv = out.length ? _vowelOf(out[out.length - 1]) : "";
+    if (ch === "う" && /[오요]/.test(pv)) { out.push("오"); continue; }
+    if (ch === "い" && /[에예]/.test(pv)) { out.push("에"); continue; }
+    out.push(KANA_KO[ch] || ch);
+  }
+  return out.join("");
+}
+// 사용자가 직접 고친 한글 독음 (모든 곡에 공통)
+const KEY_HANGUL = "jls.hangul";
+const myHangul = () => readStore(KEY_HANGUL, {});
+function setMyHangul(base, value) {
+  const m = myHangul(); value = String(value || "").trim();
+  if (value) m[base] = value; else delete m[base];
+  writeStore(KEY_HANGUL, m);
+}
+const hangulOf = (base, reading) => myHangul()[base] || kanaToHangul(reading || "");
+
+// =====================================================================
+// 예문 하이라이트: 가사 줄에서 그 단어가 나온 부분을 칠함
+//   단어(어간) = 진한 노랑 <mark>, 뒤에 붙은 활용 부분 = 연한 노랑 <mark class="tail">
+// =====================================================================
+function highlightHtml(tokenizer, line, base) {
+  if (!line) return "";
+  if (!tokenizer || !base) return esc(line);
+  const words = groupConjugation(mergeCompounds(analyze(tokenizer, line)));
+  let pos = 0, out = "", done = false;
+  for (const w of words) {
+    const idx = line.indexOf(w.surface, pos);
+    if (idx < 0) continue;
+    out += esc(line.slice(pos, idx));
+    const hit = !done && (w.base === base || w.potential === base || (w.nominal && w.nominal[0] === base) ||
+                          (w.compound && w.base === base));
+    if (hit) {
+      done = true;
+      const head = w.parts ? w.parts[0].surface : w.surface;
+      const tail = w.surface.slice(head.length);
+      out += `<mark>${esc(head)}</mark>` + (tail ? `<mark class="tail">${esc(tail)}</mark>` : "");
+    } else out += esc(w.surface);
+    pos = idx + w.surface.length;
+  }
+  out += esc(line.slice(pos));
+  if (!done) {                                           // 분석으로 못 찾으면 글자 그대로 찾아보기
+    const i = line.indexOf(base);
+    if (i >= 0) return esc(line.slice(0, i)) + `<mark>${esc(base)}</mark>` + esc(line.slice(i + base.length));
+  }
+  return out;
+}
+
+// =====================================================================
+// 곡 카드 배경: 앨범 표지(기억된 것) → 유튜브 썸네일(열어 본 곡) → 가수 색 그라데이션
+// =====================================================================
+function coverStyle(c, savedSong) {
+  const [a] = ARTIST_COLORS[hashStr(c.artist || "") % ARTIST_COLORS.length];
+  const [b] = ARTIST_COLORS[(hashStr(c.artist || "") + 3) % ARTIST_COLORS.length];
+  const art = readStore(KEY_ART, {})["cat-" + c.id];
+  const yt = savedSong && savedSong.youtubeId ? `https://i.ytimg.com/vi/${encodeURIComponent(savedSong.youtubeId)}/hqdefault.jpg` : "";
+  const img = art || yt;
+  return `background:${img ? `url('${img.replace(/'/g, "%27")}') center/cover, ` : ""}linear-gradient(135deg, ${a}, ${b})`;
+}
+
+// =====================================================================
+// 카카오톡·인스타그램 등 앱 안 브라우저 안내 (휴대폰)
+// =====================================================================
+function inAppName() {
+  const ua = navigator.userAgent || "";
+  if (/KAKAOTALK/i.test(ua)) return "카카오톡";
+  if (/NAVER\(inapp|NAVER/i.test(ua) && /inapp/i.test(ua)) return "네이버 앱";
+  if (/Instagram/i.test(ua)) return "인스타그램";
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return "페이스북";
+  if (/\bLine\//i.test(ua)) return "라인";
+  if (/everytimeApp/i.test(ua)) return "에브리타임";
+  if (/DaumApps/i.test(ua)) return "다음 앱";
+  if (/; wv\)/.test(ua) && /Android/i.test(ua)) return "앱";
+  return "";
+}
+function renderInAppNotice() {
+  const name = inAppName(), wrap = document.querySelector(".wrap");
+  if (!name || !wrap || localStorage.getItem("jls.inappClosed") || document.getElementById("inapp")) return;
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua), url = location.href;
+  let openBtn = "";
+  if (name === "카카오톡") openBtn = `<a class="ia-open" href="kakaotalk://web/openExternal?url=${encodeURIComponent(url)}">외부 브라우저로 열기</a>`;
+  else if (!ios) openBtn = `<a class="ia-open" href="intent://${url.replace(/^https?:\/\//, "")}#Intent;scheme=${location.protocol.replace(":", "")};package=com.android.chrome;end">Chrome으로 열기</a>`;
+  const d = document.createElement("div");
+  d.id = "inapp"; d.className = "inapp";
+  d.innerHTML = `<button class="ia-x" aria-label="안내 닫기">✕</button>
+    <b>📱 ${esc(name)} 안에서 열렸어요</b>
+    <p>영상 재생이나 내 단어장이 잘 안 될 수 있어요. ${ios ? "Safari로" : "Chrome으로"} 여는 걸 추천해요.</p>
+    ${!openBtn ? `<div class="ia-steps"><div><span>⋯</span>① 화면 위·아래의<br>⋯ 메뉴 누르기</div><div><span>🧭</span>② '${ios ? "Safari" : "브라우저"}로<br>열기' 고르기</div></div>` : ""}
+    <div class="ia-btns">${openBtn}<button class="ia-copy ghost small">주소 복사</button></div>
+    <p class="ia-sm">단어장은 '내 단어장 → 내보내기 / 가져오기'로 옮길 수 있어요.</p>`;
+  const banner = document.getElementById("banner");
+  if (banner) banner.after(d); else wrap.prepend(d);
+  d.querySelector(".ia-x").addEventListener("click", () => { localStorage.setItem("jls.inappClosed", "1"); d.remove(); });
+  d.querySelector(".ia-copy").addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(url); e.target.textContent = "복사했어요"; }
+    catch (err) { prompt("주소를 복사하세요", url); }
+  });
+}
+
+// 오른쪽 아래 '맨 위로 / 맨 아래로' 버튼 (필요할 때만 보임)
+function renderScrollButtons() {
+  if (document.getElementById("scrollBtns")) return;
+  const d = document.createElement("div");
+  d.id = "scrollBtns"; d.className = "scroll-btns";
+  d.innerHTML = `<button id="toTop" aria-label="맨 위로" title="맨 위로">▲<span>맨 위로</span></button>
+                 <button id="toBottom" aria-label="맨 아래로" title="맨 아래로">▼<span>맨 아래로</span></button>`;
+  document.body.appendChild(d);
+  const go = top => {
+    dispatchEvent(new WheelEvent("wheel"));               // 학습 화면: 직접 스크롤한 것으로 보고 자동 따라가기를 잠시 멈춤
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollTo({ top: top ? 0 : document.documentElement.scrollHeight, behavior: calm ? "auto" : "smooth" });
+  };
+  d.querySelector("#toTop").addEventListener("click", () => go(true));
+  d.querySelector("#toBottom").addEventListener("click", () => go(false));
+  const update = () => {
+    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    d.querySelector("#toTop").hidden = y < 200;
+    d.querySelector("#toBottom").hidden = max - y < 200;
+    d.hidden = max < 400;                                 // 짧은 페이지는 숨김
+  };
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", update);
+  new ResizeObserver(update).observe(document.body);
+  update();
+}
+
 // ---------------------------------------------------------------------
 // 페이지 맨 위 배너: 주먹밥 캐릭터 + 제목 + 오늘의 추천 곡
 //   추천 곡은 날짜로 정해서(같은 날에는 누구에게나 같은 곡) 매일 바뀜
@@ -1222,8 +1413,10 @@ function renderNav(current) {
     `<span id="gstate" class="gstate"></span>`;
   updateTranslateBadge();
   setInterval(updateTranslateBadge, 60000);               // 한도 초기화 시각이 지나면 표시도 바뀌게
-  // 배너를 맨 위에 두고, 메뉴는 배너 바로 아래로
+  // 배너를 맨 위에 두고, 메뉴는 배너 바로 아래로 (앱 안 브라우저면 배너 아래에 안내 띠)
   renderBanner();
   const wrap = document.querySelector(".wrap"), nav = $("nav"), banner = document.getElementById("banner");
   if (wrap && nav && banner) banner.after(nav);
+  renderInAppNotice();
+  renderScrollButtons();
 }

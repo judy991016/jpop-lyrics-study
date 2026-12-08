@@ -198,3 +198,80 @@ button.small { white-space: nowrap; }
 .atag .j { color: #6f6656; padding: 5px 16px 5px 10px; font-size: 14px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atag .j:first-child { padding-left: 16px; }
 @media (max-width: 600px) { .atag .k { font-size: 13px; padding: 3px 11px 3px 12px; } .atag .j { font-size: 12px; padding: 3px 12px 3px 8px; } }
+
+/* ===== 앱 안 브라우저 안내 ===== */
+.inapp { position: relative; background: #fff; border: 1.5px solid var(--yellow); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; font-size: 14px; }
+.inapp b { font-size: 15px; }
+.inapp p { margin: 4px 0 0; color: var(--soft); }
+.inapp .ia-x { position: absolute; right: 8px; top: 6px; background: none; color: var(--muted); padding: 4px 8px; }
+.inapp .ia-btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.inapp .ia-open { flex: 1; text-align: center; background: var(--red); color: var(--red-ink); border-radius: 999px; padding: 9px 12px; text-decoration: none; font-weight: 500; }
+.inapp .ia-sm { font-size: 12px; }
+.inapp .ia-steps { display: flex; gap: 6px; margin-top: 8px; }
+.inapp .ia-steps div { flex: 1; background: #f8f3e6; border-radius: 10px; padding: 8px; text-align: center; font-size: 12px; color: var(--soft); }
+.inapp .ia-steps span { display: block; font-size: 20px; color: var(--ink); }
+
+/* ===== 노래방 차트 스타일 곡 카드 ===== */
+.chart-search { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid var(--yellow); border-radius: 14px; padding: 4px 6px 4px 14px; margin: 4px 0 18px; }
+.chart-search input { border: none; background: none; flex: 1; font-size: 16px; padding: 8px 0; outline: none; min-width: 0; }
+.chart-search .ico { color: var(--muted); }
+.sec-h { font-size: 18px; font-weight: 700; margin: 18px 0 10px; display: flex; align-items: baseline; gap: 8px; }
+.sec-h small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.hrow { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.hrow::-webkit-scrollbar { height: 6px; } .hrow::-webkit-scrollbar-thumb { background: #eadfc6; border-radius: 6px; }
+.mcard { flex: none; width: 132px; background: var(--card); border-radius: 12px; padding: 6px; text-align: left; scroll-snap-align: start;
+         box-shadow: var(--shadow); color: var(--ink); font-weight: 400; }
+.mcard .c { height: 76px; border-radius: 8px; margin-bottom: 6px; }
+.mcard b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcard span { font-size: 12px; color: var(--soft); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.ccard { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3; color: #fff; text-align: left; padding: 0;
+         box-shadow: var(--shadow); font-weight: 400; border: none; }
+.ccard .bg { position: absolute; inset: 0; transition: transform .3s ease; }
+.ccard:hover .bg, .ccard:focus-visible .bg { transform: scale(1.04); }
+.ccard .ov { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.08) 15%, rgba(0,0,0,.78)); }
+.ccard .rk { position: absolute; left: 12px; top: 6px; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.ccard .tx { position: absolute; left: 12px; right: 12px; bottom: 10px; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.ccard .t { font-size: 17px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ccard .tx > span { display: block; }
+.ccard .k { font-size: 12px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ccard .a { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ccard .star-on { position: absolute; right: 10px; top: 8px; font-size: 16px; color: #ffd75e; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.ccard.big { grid-column: span 2; aspect-ratio: auto; min-height: 210px; }
+.ccard.big .rk { font-size: 54px; }
+.ccard.big .t { font-size: 26px; }
+.ccard.small { aspect-ratio: 1; }
+.ccard.small .t { font-size: 14px; }
+.cmore[hidden], .chips[hidden], .hrow[hidden] { display: none; }
+.cmore { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 18px 0 6px; }
+.csteps { display: flex; gap: 6px; font-size: 12px; color: var(--soft); flex-wrap: wrap; justify-content: center; }
+.csteps span { padding: 3px 10px; border-radius: 999px; background: #f3ede0; }
+.csteps span.on { background: var(--ink); color: #fff; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.chips button { background: #fff; color: var(--soft); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 400; box-shadow: none; border: 1px solid var(--line); }
+.chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+@media (max-width: 600px) {
+  .cgrid { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .ccard { aspect-ratio: 1; }
+  .ccard.big { aspect-ratio: 16 / 9; min-height: 0; }
+  .ccard.big .rk { font-size: 40px; } .ccard.big .t { font-size: 20px; }
+  .ccard .rk { font-size: 26px; } .ccard .t { font-size: 14px; }
+  .mcard { width: 112px; } .mcard .c { height: 62px; }
+}
+
+/* ===== 예문 하이라이트 ===== */
+mark { background: #fde39a; color: inherit; border-radius: 4px; padding: 0 2px; box-shadow: inset 0 -2px 0 var(--yellow); }
+mark.tail { background: #fdf1c9; box-shadow: none; padding-left: 0; border-radius: 0 4px 4px 0; }
+mark + mark.tail { margin-left: -2px; }
+@media print { mark { background: none; box-shadow: none; font-weight: 700; text-decoration: underline; } mark.tail { font-weight: 400; } }
+
+/* 맨 위로 / 맨 아래로 */
+.scroll-btns { position: fixed; right: 16px; bottom: 18px; z-index: 35; display: flex; flex-direction: column; gap: 6px; }
+.scroll-btns[hidden], .scroll-btns button[hidden] { display: none; }
+.scroll-btns button { width: 44px; height: 44px; border-radius: 50%; padding: 0; background: var(--card); color: var(--ink);
+                      box-shadow: 0 4px 14px rgba(60, 50, 20, .2); font-size: 14px; display: flex; flex-direction: column;
+                      align-items: center; justify-content: center; line-height: 1; border: 1px solid var(--line); }
+.scroll-btns button span { font-size: 9px; color: var(--soft); margin-top: 2px; white-space: nowrap; }
+.scroll-btns button:hover { background: #fdf3d6; }
+@media (max-width: 760px) { .scroll-btns { bottom: 64px; right: 10px; } .scroll-btns button { width: 40px; height: 40px; } }   /* 휴대폰: '싱크 조절' 버튼 위로 */
+@media print { .scroll-btns { display: none; } }

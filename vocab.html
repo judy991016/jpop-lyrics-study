@@ -9,11 +9,30 @@
   <link rel="stylesheet" href="css/style.css">
   <style>
     td input { width: 100%; }
+    td.w { font-size: 20px; white-space: nowrap; }
+    td.w rt { font-size: 11px; color: var(--pink); }
+    td.hg { width: 22%; } td.hg .hgl { font-size: 11px; }
+    #list tr.empty td.w { color: var(--yellow); }
+    /* 휴대폰: 단어마다 카드 (위: 단어 / 아래: 읽기·뜻 입력) */
+    @media (max-width: 600px) {
+      #list.wordsTab, #list.wordsTab tbody, #list.wordsTab tr, #list.wordsTab td { display: block; }
+      #list.wordsTab tr:first-child { display: none; }
+      #list.wordsTab tr { background: var(--card); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; box-shadow: var(--shadow);
+                          display: grid; grid-template-columns: 76px 1fr; gap: 6px 8px; align-items: center; }
+      #list.wordsTab td { padding: 0; border: none; width: auto; }
+      #list.wordsTab td.w { grid-column: 1 / -1; }
+      #list.wordsTab td.hg::before { content: "읽기 (한글)"; display: block; font-size: 11px; color: var(--soft); }
+      #list.wordsTab td.hg { grid-column: 1 / -1; display: grid; grid-template-columns: 76px 1fr; align-items: center; }
+      #list.wordsTab td.hg .hgl { grid-column: 2; }
+      #list.wordsTab td.mn { grid-column: 1 / -1; display: grid; grid-template-columns: 76px 1fr; align-items: center; }
+      #list.wordsTab td.mn::before { content: "뜻"; font-size: 11px; color: var(--soft); }
+      #list.wordsTab td.mn .en { grid-column: 2; }
+    }
     .en { font-size: 12px; color: var(--muted); margin-top: 3px; }
     td.ex { font-family: var(--font); font-size: 13px; color: var(--soft); }
     td.jp2 { font-family: var(--font); font-size: 17px; width: 45%; }
     tr.empty td.w, tr.empty td.jp2 { color: var(--yellow); }
-    @media (max-width: 600px) { td.ex, th.ex { display: none; } }
+    @media (max-width: 600px) { td.ex, th.ex { display: none; } #list.wordsTab td.ex { display: block; grid-column: 1 / -1; font-size: 14px; } }
     .tabs { display: flex; gap: 6px; margin-top: 18px; }
     .tabs button { background: var(--card); color: var(--pink); }
     .tabs button.on { background: var(--red); color: var(--red-ink); }
@@ -80,12 +99,15 @@
       render();
     }
 
-    // 단어가 처음 나온 가사 줄
+    // 단어가 처음 나온 가사 줄 (활용된 꼴·복합어까지 찾기)
     function exampleOf(s, word) {
       if (!tokenizer) return "";
-      const l = s.lines.find(l => analyze(tokenizer, l.jp).some(w => w.base === word || w.surface === word));
+      const l = s.lines.find(l => groupConjugation(mergeCompounds(analyze(tokenizer, l.jp)))
+                                    .some(w => w.base === word || w.surface === word || w.potential === word || (w.nominal && w.nominal[0] === word)));
       return l ? l.jp : "";
     }
+    // 단어의 히라가나 읽기 (직접 고친 읽기 반영)
+    const readingOf = w => tokenizer ? toHiragana(analyze(tokenizer, w).map(x => x.reading).join("")) : "";
 
     // ===================== 표 그리기 =====================
     let dict = null;
@@ -99,14 +121,19 @@
       let html = "";
       if (tab === "words") {
         const words = Object.keys(s.vocab || {});
-        html = `<tr><th>단어</th><th>읽기</th><th>뜻</th><th class="ex">나온 가사</th></tr>`;
+        // 단어 칸: 히라가나는 후리가나로 / 읽기 칸: 한글 독음(발음 그대로, 직접 고칠 수 있음)
+        html = `<tr><th>단어</th><th>읽기 (한글)</th><th>뜻</th><th class="ex">나온 가사</th></tr>`;
+        const mine = myHangul();
         words.forEach(w => {
           if (only && s.vocab[w]) return;
-          const reading = tokenizer ? (analyze(tokenizer, w)[0]?.reading || "") : "";
-          html += `<tr class="${s.vocab[w] ? "" : "empty"}"><td class="w">${esc(w)}</td><td class="r">${esc(reading)}</td>
-            <td><input data-word="${esc(w)}" value="${esc(s.vocab[w])}" placeholder="뜻 입력" aria-label="${esc(w)}의 뜻">
+          const reading = readingOf(w);
+          const auto = kanaToHangul(reading), ko = mine[w] || auto;
+          html += `<tr class="${s.vocab[w] ? "" : "empty"}"><td class="w" lang="ja">${hasKanji(w) && reading ? makeRuby(w, reading) : esc(w)}</td>
+            <td class="hg"><input data-hangul="${esc(w)}" data-auto="${esc(auto)}" value="${esc(ko)}" placeholder="한글 독음" aria-label="${esc(w)}의 한글 읽기">
+              <div class="en hgl">${mine[w] ? "직접 고침" : "자동 변환"}</div></td>
+            <td class="mn"><input data-word="${esc(w)}" value="${esc(s.vocab[w])}" placeholder="뜻 입력" aria-label="${esc(w)}의 뜻">
               ${dict ? `<div class="en">사전: ${esc(lookupEn(dict, w, reading) || "없음")}</div>` : ""}</td>
-            <td class="ex">${esc(exampleOf(s, w))}</td></tr>`;
+            <td class="ex" lang="ja">${highlightHtml(tokenizer, exampleOf(s, w), w)}</td></tr>`;
         });
       } else {
         html = `<tr><th>번호</th><th>일본어</th><th>한국어 해석</th></tr>`;
@@ -117,10 +144,18 @@
         });
       }
       $("list").innerHTML = html;
+      $("list").classList.toggle("wordsTab", tab === "words");
       updateCount();
 
       document.querySelectorAll("#list input").forEach(inp => {
         inp.addEventListener("input", () => {
+          // 한글 독음: 자동 변환과 다르게 고치면 '직접 고침'으로 기억 (모든 곡에 공통), 지우거나 같게 하면 자동으로
+          if (inp.dataset.hangul != null) {
+            const v = inp.value.trim(), same = !v || v === inp.dataset.auto;
+            setMyHangul(inp.dataset.hangul, same ? "" : v);
+            inp.parentElement.querySelector(".hgl").textContent = same ? "자동 변환" : "직접 고침";
+            return;
+          }
           // 직접 고친 칸은 임시 번역 표시를 지워서 나중에 자동 번역으로 덮어쓰지 않음
           if (inp.dataset.word != null) { s.vocab[inp.dataset.word] = inp.value.trim(); if (s.vocabFree) delete s.vocabFree[inp.dataset.word]; }
           else { s.lines[inp.dataset.line].ko = inp.value.trim(); delete s.lines[inp.dataset.line].free; }

@@ -125,7 +125,7 @@
       current = g;
       renderArtists();
       history.replaceState(null, "", "artists.html?artist=" + encodeURIComponent(g.name));
-      const mine = new Set((await getAllSongs()).map(s => s.id));
+      const mine = new Set(getMyList());                   // ☆ 학습 목록에 직접 담은 곡만
       $("songs").innerHTML = `
         <div class="ahead">${artistTagHtml(g.name, g.ko)}<span class="head-ko">추천 ${g.songs.length}곡</span></div>
         ${g.songs.map(s => `
