@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>가수별 찾기 · J-Pop Lyrics Study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    #q { width: 100%; }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+    @media (max-width: 680px) { .layout { grid-template-columns: 1fr; } }
+
+    /* 가수 목록 */
+    .artists { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 8px;
+               max-height: 70vh; overflow: auto; position: sticky; top: 12px; }
+    @media (max-width: 680px) { .artists { max-height: 260px; position: static; } }
+    .artist {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+      background: none; border: none; border-radius: 10px; padding: 9px 10px; text-align: left;
+      color: var(--text); font-weight: 400;
+    }
+    .artist:hover { background: var(--bg); }
+    .artist.on { background: var(--card-on); font-weight: 500; }
+    .artist .nm { display: flex; flex-direction: column; }
+    .artist .jpn { font-family: var(--font); font-size: 15px; }
+    .artist .kor { font-size: 12px; color: var(--soft); }
+    .artist .cnt { font-size: 12px; color: var(--soft); background: var(--deep); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+
+    /* 곡 목록 */
+    .head { font-family: var(--font); font-size: 26px; margin: 4px 0 2px; }
+    .head-ko { color: var(--soft); margin: 0 0 10px; }
+    .song {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--card); border-radius: 12px; padding: 12px 14px; margin-top: 8px; box-shadow: var(--shadow);
+    }
+    .song .t { font-family: var(--font); font-size: 18px; }
+    .song .k { font-size: 13px; color: var(--soft); margin-left: 6px; }
+    .song .stext { flex: 1; min-width: 0; }
+    .ahead { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; flex-wrap: wrap; }
+    .ahead .head-ko { margin: 0; font-size: 13px; }
+    .song .mine { font-size: 12px; color: #2f5d4b; background: var(--mint); border-radius: 999px; padding: 2px 8px; margin-left: 6px;
+                  white-space: nowrap; display: inline-block; }
+    .initials { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+    .initials button { padding: 4px 9px; font-size: 13px; background: var(--card); border: 1px solid var(--line); color: var(--soft); font-weight: 400; }
+    .initials button.on { background: var(--red); color: var(--red-ink); border-color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>가수별 찾기</h1>
+    <p class="sub">가수를 고르면 그 가수의 추천 곡이 나와요. 곡을 누르면 바로 학습을 시작해요.</p>
+    <nav class="nav" id="nav"></nav>
+
+    <input id="q" placeholder="가수 이름으로 찾기 (일본어·한국어 모두 가능, 예: 요네즈, YOASOBI)" aria-label="가수 찾기">
+    <div class="initials" id="initials"></div>
+
+    <div class="layout">
+      <div class="artists" id="artists" role="listbox" aria-label="가수 목록"></div>
+      <div id="songs"><p class="hint">왼쪽에서 가수를 골라 주세요.</p></div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNav("artists.html");
+    let groups = [], current = null, initial = "";
+
+    // 한국어 이름 첫 글자의 자음 (ㄱ, ㄴ, ㄷ …), 영어면 A~Z
+    const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+    const SIMPLE = { "ㄲ": "ㄱ", "ㄸ": "ㄷ", "ㅃ": "ㅂ", "ㅆ": "ㅅ", "ㅉ": "ㅈ" };
+    function initialOf(name) {
+      const c = (name || "").trim()[0] || "";
+      const code = c.charCodeAt(0) - 0xac00;
+      if (code >= 0 && code < 11172) { const ch = CHO[Math.floor(code / 588)]; return SIMPLE[ch] || ch; }
+      if (/[a-z]/i.test(c)) return "A-Z";
+      return "기타";
+    }
+
+    (async () => {
+      const catalog = await getCatalog();
+      const map = new Map();
+      catalog.forEach(s => {
+        if (!map.has(s.artist)) map.set(s.artist, { name: s.artist, ko: s.artistKo || "", songs: [] });
+        map.get(s.artist).songs.push(s);
+      });
+      groups = [...map.values()].sort((a, b) => (a.ko || a.name).localeCompare(b.ko || b.name, "ko"));
+      groups.forEach(g => g.initial = initialOf(g.ko || g.name));
+
+      const order = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ", "A-Z", "기타"];
+      const have = new Set(groups.map(g => g.initial));
+      $("initials").innerHTML = `<button data-i="" class="on">전체 ${groups.length}명</button>` +
+        order.filter(i => have.has(i)).map(i => `<button data-i="${i}">${i}</button>`).join("");
+      $("initials").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+        initial = b.dataset.i;
+        $("initials").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        renderArtists();
+      }));
+
+      renderArtists();
+      const want = new URLSearchParams(location.search).get("artist");
+      const g = groups.find(x => x.name === want) || null;
+      if (g) showArtist(g);
+    })();
+
+    $("q").addEventListener("input", renderArtists);
+
+    function renderArtists() {
+      const q = $("q").value.trim().toLowerCase();
+      const list = groups.filter(g =>
+        (!initial || g.initial === initial) &&
+        (!q || g.name.toLowerCase().includes(q) || g.ko.toLowerCase().includes(q)));
+      $("artists").innerHTML = list.length ? list.map(g => `
+        <button class="artist ${current === g ? "on" : ""}" role="option" data-name="${esc(g.name)}">
+          <span class="nm"><span class="jpn">${esc(g.name)}</span><span class="kor">${esc(g.ko)}</span></span>
+          <span class="cnt">${g.songs.length}곡</span>
+        </button>`).join("") : `<p class="hint" style="padding:8px">찾는 가수가 없어요.</p>`;
+      $("artists").querySelectorAll(".artist").forEach(b =>
+        b.addEventListener("click", () => showArtist(groups.find(g => g.name === b.dataset.name))));
+    }
+
+    async function showArtist(g) {
+      current = g;
+      renderArtists();
+      history.replaceState(null, "", "artists.html?artist=" + encodeURIComponent(g.name));
+      const mine = new Set((await getAllSongs()).map(s => s.id));
+      $("songs").innerHTML = `
+        <div class="ahead">${artistTagHtml(g.name, g.ko)}<span class="head-ko">추천 ${g.songs.length}곡</span></div>
+        ${g.songs.map(s => `
+          <div class="song">
+            ${artBoxHtml(s)}
+            <div class="stext"><span class="t">${esc(s.title)}</span>${s.titleKo && s.titleKo !== s.title ? `<small class="k">${esc(s.titleKo)}</small>` : ""}${mine.has("cat-" + s.id) ? '<span class="mine">학습 목록에 있음</span>' : ""}
+              ${s.titleKana ? `<div class="lkana" lang="ja">${esc(s.titleKana)}</div>` : ""}</div>
+            <button class="small" data-go="${esc(s.id)}">학습하기</button>
+          </div>`).join("")}`;
+      watchArtBoxes($("songs"), g.songs);
+      $("songs").querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () =>
+        location.href = "index.html?cat=" + encodeURIComponent(b.dataset.go)));
+      if (matchMedia("(max-width: 680px)").matches) $("songs").scrollIntoView({ behavior: "smooth" });
+    }
+  </script>
+</body>
+</html>

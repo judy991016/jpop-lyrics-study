@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 단어장 인쇄 · J-Pop Lyrics Study</title>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* 화면에서는 A4 종이처럼 보여주고, 인쇄할 때는 종이만 나오게 */
+    body { background: #f2efe6; }
+    .tools { max-width: 210mm; margin: 20px auto 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tools .grp { display: flex; gap: 4px; background: #fff; border-radius: 999px; padding: 3px; }
+    .tools .grp button { background: none; color: var(--soft); border: none; padding: 5px 11px; font-size: 13px; border-radius: 999px; }
+    .tools .grp button.on { background: var(--red); color: var(--red-ink); }
+    .tools .print { margin-left: auto; }
+    .paper { background: #fff; color: #222; width: 210mm; min-height: 297mm; margin: 0 auto 30px; padding: 16mm 15mm;
+             box-sizing: border-box; box-shadow: 0 2px 10px rgba(0,0,0,.08); font-family: var(--font); }
+    .hd { display: flex; align-items: center; gap: 10px; border-bottom: 1.5px solid #222; padding-bottom: 8px; margin-bottom: 12px; }
+    .hd .t { font-weight: 700; font-size: 19px; }
+    .hd .t span { color: #c0577a; }
+    .hd .m { margin-left: auto; font-size: 12px; color: #666; text-align: right; line-height: 1.5; }
+    h3 { font-size: 14px; margin: 14px 0 4px; break-after: avoid; }
+    h3 small { font-weight: 400; color: #777; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+    th { font-size: 11px; color: #555; text-align: left; border-bottom: 1px solid #999; padding: 4px 6px; font-weight: 500; }
+    td { border-bottom: 0.5px solid #ccc; padding: 6px; vertical-align: top; word-break: keep-all; overflow-wrap: anywhere; }
+    tr { break-inside: avoid; }
+    td.n { color: #888; }
+    td.w { font-size: 16px; font-weight: 700; white-space: normal; }
+    td.ex { font-size: 11.5px; color: #555; }
+    .paper .en { font-size: 10.5px; color: #888; margin-top: 1px; }
+    .empty { text-align: center; color: #888; margin-top: 40mm; }
+    .foot { font-size: 10px; color: #999; text-align: center; margin-top: 14px; }
+    @media print {
+      @page { size: A4; margin: 14mm 12mm; }
+      body { background: #fff; }
+      .tools { display: none; }
+      .paper { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    }
+    @media screen and (max-width: 840px) { .paper { width: auto; margin: 0 10px 30px; padding: 20px; } .tools { margin: 14px 10px; } }
+  </style>
+</head>
+<body>
+  <div class="tools">
+    <div class="grp" id="sortGrp" role="group" aria-label="정렬">
+      <button data-sort="saved" class="on">저장 순</button><button data-sort="song">곡별</button><button data-sort="kana">あいうえお순</button>
+    </div>
+    <div class="grp" id="exGrp" role="group" aria-label="예문">
+      <button data-ex="1" class="on">예문 넣기</button><button data-ex="0">예문 빼기</button>
+    </div>
+    <button class="print" id="printBtn">🖨 인쇄 / PDF로 저장</button>
+  </div>
+  <div class="paper" id="paper"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    let sort = "saved", withEx = true, catalog = [];
+
+    // 곡 제목 → 목록의 한국어 제목·가수 (곡별로 묶을 때 머리말에 씀)
+    const songInfo = title => catalog.find(c => c.title === title);
+
+    function row(w, i) {
+      return `<tr><td class="n">${i}</td><td class="w" lang="ja">${esc(w.base)}</td><td lang="ja">${esc(w.reading || "")}</td>
+        <td>${esc(w.meaning || "")}${w.en ? `<div class="en">${esc(w.en)}</div>` : ""}</td>
+        ${withEx ? `<td class="ex" lang="ja">${esc(w.line || "")}${sort !== "song" && w.song ? `<div class="en">— ${esc(w.song)}</div>` : ""}</td>` : ""}</tr>`;
+    }
+    function table(list, start) {
+      const cols = withEx ? ["6%", "19%", "17%", "24%", "34%"] : ["7%", "28%", "25%", "40%"];
+      return `<table><colgroup>${cols.map(c => `<col style="width:${c}">`).join("")}</colgroup>
+        <tr><th>#</th><th>단어</th><th>읽기</th><th>뜻</th>${withEx ? "<th>예문 (가사)</th>" : ""}</tr>
+        ${list.map((w, k) => row(w, start + k)).join("")}</table>`;
+    }
+
+    function render() {
+      const words = getWords();
+      const d = new Date();
+      let body;
+      if (!words.length) body = `<p class="empty">아직 저장한 단어가 없어요.<br>가사 학습 화면의 '단어 풀이 보기'에서 ☆를 눌러 단어를 모아 보세요.</p>`;
+      else if (sort === "song") {
+        // 곡별로 묶기 (곡 순서는 처음 저장한 순)
+        const groups = new Map();
+        [...words].reverse().forEach(w => { const k = w.song || "곡 정보 없음"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
+        let n = 1; body = "";
+        for (const [title, list] of groups) {
+          const c = songInfo(title);
+          body += `<h3><span lang="ja">${esc(title)}</span>${c && c.titleKo ? " · " + esc(c.titleKo) : ""}${c ? ` <small>— ${esc(c.artistKo || c.artist)}</small>` : ""}</h3>` + table(list, n);
+          n += list.length;
+        }
+      } else {
+        const list = sort === "kana"
+          ? [...words].sort((a, b) => (a.reading || a.base).localeCompare(b.reading || b.base, "ja"))
+          : [...words].reverse();                       // 저장 순 (먼저 저장한 단어부터)
+        body = table(list, 1);
+      }
+      $("paper").innerHTML = `
+        <div class="hd">${ONIGIRI_SVG.replace('width="46" height="42"', 'width="34" height="31"')}
+          <div class="t">J-Pop <span>Lyrics</span> Study · 내 단어장</div>
+          <div class="m">${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.<br>단어 ${words.length}개</div></div>
+        ${body}
+        <div class="foot">J-Pop Lyrics Study · 개인 학습용 (가사 예문은 저작권이 있으니 나눠 주지 마세요)</div>`;
+    }
+
+    document.querySelectorAll("#sortGrp button").forEach(b => b.addEventListener("click", () => {
+      sort = b.dataset.sort;
+      document.querySelectorAll("#sortGrp button").forEach(x => x.classList.toggle("on", x === b));
+      render();
+    }));
+    document.querySelectorAll("#exGrp button").forEach(b => b.addEventListener("click", () => {
+      withEx = b.dataset.ex === "1";
+      document.querySelectorAll("#exGrp button").forEach(x => x.classList.toggle("on", x === b));
+      render();
+    }));
+    $("printBtn").addEventListener("click", () => window.print());
+
+    render();
+    getCatalog().then(list => { catalog = list; if (sort === "song") render(); });
+  </script>
+</body>
+</html>

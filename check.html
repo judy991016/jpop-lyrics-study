@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>곡 목록 점검 · J-Pop Lyrics Study</title>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 14px 0; }
+    .stat { background: #fff; border-radius: 12px; padding: 12px 18px; min-width: 130px; }
+    .stat b { display: block; font-size: 26px; }
+    .stat.ok { background: var(--mint); } .stat.no { background: #fde2c4; } .stat.none { background: #f6d0d0; }
+    progress { width: 100%; height: 14px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; margin-top: 8px; }
+    td, th { padding: 7px 10px; border-bottom: 1px solid #f1ead7; text-align: left; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>곡 목록 점검</h1>
+    <p class="sub">준비된 곡을 하나씩 가사 DB(LRCLIB)에서 찾아서, 줄별 시간이 있는지 확인해요. 학습 화면과 똑같은 방법으로 찾아요.<br>
+      (메뉴에는 없는 관리용 페이지예요. 몇 분 걸려요.)</p>
+    <div class="row"><button id="start">점검 시작</button><button id="copy" class="small" hidden>결과 복사</button></div>
+    <p id="msg" class="hint"></p>
+    <progress id="bar" value="0" max="1" hidden></progress>
+    <div class="stats" id="stats" hidden>
+      <div class="stat ok">시간 있음<b id="nOk">0</b></div>
+      <div class="stat no">가사만 있음<b id="nNo">0</b></div>
+      <div class="stat none">못 찾음<b id="nNone">0</b></div>
+      <div class="stat">연결 오류<b id="nErr">0</b></div>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const LABEL = { no: "가사만 있음 (시간 없음)", none: "가사 DB에서 못 찾음", err: "연결 오류 (다시 점검 필요)" };
+    let result = [];
+
+    async function checkOne(c) {
+      for (let tryN = 0; tryN < 3; tryN++) {          // 일시적인 연결 오류는 두 번까지 다시 시도
+        try {
+          const f = await findCatalogLyrics(c);
+          return !f ? "none" : f.syncedLyrics ? "ok" : "no";
+        } catch (e) { await new Promise(r => setTimeout(r, 1500 * (tryN + 1))); }
+      }
+      return "err";
+    }
+
+    function draw(total) {
+      const n = k => result.filter(x => x.state === k).length;
+      $("nOk").textContent = n("ok"); $("nNo").textContent = n("no"); $("nNone").textContent = n("none"); $("nErr").textContent = n("err");
+      $("bar").value = result.length; $("bar").max = total;
+      const bad = result.filter(x => x.state !== "ok").sort((a, b) => a.c.id.localeCompare(b.c.id));
+      $("list").innerHTML = bad.length ? `<h2>시간 정보가 없는 곡 (${bad.length}곡)</h2><table>
+        <tr><th>번호</th><th>제목</th><th>가수</th><th>상태</th></tr>
+        ${bad.map(x => `<tr><td>${esc(x.c.id)}</td><td>${esc(x.c.title)}${x.c.titleKo && x.c.titleKo !== x.c.title ? " · " + esc(x.c.titleKo) : ""}</td>
+          <td>${esc(x.c.artist)}</td><td>${LABEL[x.state]}</td></tr>`).join("")}</table>` : "";
+    }
+
+    $("start").addEventListener("click", async () => {
+      $("start").disabled = true; $("stats").hidden = false; $("bar").hidden = false; result = [];
+      const catalog = await getCatalog();
+      $("msg").textContent = `전체 ${catalog.length}곡 점검 중… 창을 닫지 말아 주세요.`;
+      // 가사 DB가 너무 잦은 요청을 거절하지 않게 동시에 2곡씩만
+      await pool(catalog, 2, async c => { result.push({ c, state: await checkOne(c) }); draw(catalog.length); });
+      // 연결 오류가 난 곡은 잠깐 쉬었다가 한 곡씩 천천히 다시 점검 (최대 2번)
+      for (let round = 1; round <= 2; round++) {
+        const errs = result.filter(x => x.state === "err");
+        if (!errs.length) break;
+        $("msg").textContent = `연결 오류가 난 ${errs.length}곡을 잠깐 쉬었다가 다시 점검하는 중… (${round}번째)`;
+        await new Promise(r => setTimeout(r, 15000));
+        for (const x of errs) { x.state = await checkOne(x.c); draw(catalog.length); await new Promise(r => setTimeout(r, 500)); }
+      }
+      const bad = result.filter(x => x.state === "no" || x.state === "none").length;
+      const err = result.filter(x => x.state === "err").length;
+      $("msg").textContent = `점검 끝! 전체 ${catalog.length}곡 중 줄별 시간이 있는 곡 ${catalog.length - bad - err}곡, 없는 곡 ${bad}곡이에요.` +
+        (err ? ` (연결 오류로 확인하지 못한 곡 ${err}곡은 잠시 뒤 '다시 점검'을 눌러 주세요)` : "");
+      $("start").disabled = false; $("start").textContent = "다시 점검"; $("copy").hidden = false;
+    });
+
+    // 결과를 글로 복사 (Claude에게 붙여넣기 용)
+    $("copy").addEventListener("click", async () => {
+      const bad = result.filter(x => x.state !== "ok").sort((a, b) => a.c.id.localeCompare(b.c.id));
+      const text = $("msg").textContent + "\n" + bad.map(x => `${x.c.id}\t${x.c.title}\t${x.c.artist}\t${LABEL[x.state]}`).join("\n");
+      try { await navigator.clipboard.writeText(text); $("copy").textContent = "복사했어요!"; }
+      catch (e) { prompt("아래 내용을 복사하세요", text); }
+    });
+  </script>
+</body>
+</html>

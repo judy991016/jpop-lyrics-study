@@ -1,0 +1,200 @@
+/* ===== J-Pop Lyrics Study 공통 디자인 (파스텔 테마) ===== */
+:root {
+  /* 글씨체: 일본어·영어는 M PLUS Rounded 1c, 한글은 이 글꼴에 없어서 Noto Sans KR로 자동 보충 */
+  --font: "M PLUS Rounded 1c", "Noto Sans KR", sans-serif;
+  --bg: #fff9e8;        /* 바탕: 아주 연한 노랑 */
+  --card: #ffffff;      /* 카드 */
+  --card-on: #fff1bd;   /* 지금 부르는 줄 */
+  --deep: #f4eedb;      /* 영상 자리, 가린 글자 */
+  --text: #3b362c;      /* 본문 글자 */
+  --soft: #7a705c;      /* 보조 글자 */
+  --pink: #b5637a;      /* 후리가나, 링크 */
+  --muted: #a99f8a;     /* 흐린 글자 */
+  --red: #f7c873;       /* 주 버튼: 파스텔 오렌지 */
+  --red-ink: #4a3711;   /* 주 버튼 글자 */
+  --yellow: #f2b705;    /* 강조 테두리 */
+  --mint: #cfeadf;      /* 보조 색 */
+  --lilac: #e6e0f7;     /* 보조 색 */
+  --line: #efe6cc;      /* 구분선 */
+  --input: #ffffff;
+  --ink: #3b362c;
+  --shadow: 0 2px 10px rgba(122, 104, 60, 0.08);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  padding: 40px 16px 80px;
+  box-sizing: border-box;
+}
+.wrap { max-width: 760px; margin: 0 auto; }
+h1 { font-family: var(--font); font-weight: 700; font-size: 36px; margin: 0 0 6px; letter-spacing: -0.5px; }
+h1 .dot { color: var(--pink); }
+h2 { font-size: 18px; font-weight: 500; margin: 32px 0 8px; }
+.sub { color: var(--soft); margin: 0 0 16px; }
+.hint { color: var(--soft); font-size: 14px; line-height: 1.6; margin: 4px 0 10px; }
+a { color: var(--pink); }
+
+/* 상단 메뉴 */
+.nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 28px; }
+.nav a {
+  padding: 8px 14px; border-radius: 999px; text-decoration: none;
+  background: var(--card); color: var(--soft); font-size: 14px; box-shadow: var(--shadow);
+}
+.nav a.on { background: var(--red); color: var(--red-ink); font-weight: 500; }
+/* 번역 상태 표시 */
+.gstate { margin-left: auto; align-self: center; font-size: 12px; padding: 5px 11px; border-radius: 999px; }
+.gstate::before { content: "●"; margin-right: 5px; font-size: 10px; }
+.gstate.ok { background: #e3f4ea; color: #2f6b48; }
+.gstate.over { background: #fde9cf; color: #8a5200; }
+.gstate.err { background: #f8dede; color: #8a2f2f; }
+
+/* 입력 요소 */
+input[type=text], input:not([type]), textarea, select {
+  padding: 10px 12px; font-size: 15px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--input); color: var(--ink); font-family: var(--font);
+  box-sizing: border-box;
+}
+textarea { width: 100%; height: 220px; line-height: 1.7; }
+textarea.jp { font-family: var(--font); }
+button {
+  padding: 10px 18px; font-size: 15px; border: none; border-radius: 10px;
+  background: var(--red); color: var(--red-ink); cursor: pointer; font-family: inherit; font-weight: 500;
+}
+button:hover { filter: brightness(0.97); }
+button.ghost { background: var(--card); border: 1px solid var(--line); color: var(--soft); font-weight: 400; }
+button.small { padding: 6px 10px; font-size: 13px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.row > input, .row > select { flex: 1; min-width: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) { .grid, .grid3 { grid-template-columns: 1fr; } }
+label.f { display: block; font-size: 13px; color: var(--soft); margin-bottom: 4px; }
+label.f + input, label.f + select { width: 100%; }
+.check { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 14px; cursor: pointer; }
+.msg { margin-top: 10px; font-size: 14px; color: #9a6b00; min-height: 20px; line-height: 1.6; }
+
+/* 영상 */
+.video {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--deep);
+  border-radius: 14px; overflow: hidden; display: flex; align-items: center;
+  justify-content: center; color: var(--muted); font-size: 14px; text-align: center;
+  padding: 0 20px; box-sizing: border-box;
+}
+.video iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* 패널 */
+.panel { background: var(--card); border-radius: 14px; padding: 16px; margin-top: 14px; box-shadow: var(--shadow); }
+.panel .row:first-child { margin-top: 0; }
+
+/* 가사 카드 */
+.song-title { font-family: var(--font); font-size: 30px; margin: 8px 0 0; }
+.song-meta { color: var(--soft); margin: 4px 0 8px; }
+.verse { color: var(--soft); font-size: 13px; margin: 26px 0 8px; font-weight: 500;
+         display: inline-block; background: var(--lilac); padding: 3px 12px; border-radius: 999px; }
+.card {
+  margin-bottom: 12px; padding: 18px 22px; background: var(--card);
+  border-left: 6px solid var(--mint); border-radius: 14px; cursor: pointer;
+  box-shadow: var(--shadow); transition: background 0.2s, border-color 0.2s;
+}
+.card.active { background: var(--card-on); border-left-color: var(--yellow); }
+.card.loop { box-shadow: inset 0 0 0 2px var(--yellow), var(--shadow); }
+.card .no { color: var(--muted); font-size: 13px; }
+.card.active .no { color: #9a6b00; font-weight: 500; }
+.jp { font-family: var(--font); font-size: 28px; line-height: 2.2; }
+rt { font-size: 12px; color: var(--pink); }
+.kana { color: var(--soft); margin: 2px 0 4px; }
+.ko { font-size: 17px; margin-bottom: 8px; }
+.ko.empty { color: var(--muted); font-size: 14px; }
+.card details { cursor: auto; }
+summary { cursor: pointer; color: var(--pink); font-size: 14px; padding: 4px 0; }
+
+/* 가리기 모드 */
+body.hide-rt rt { visibility: hidden; }
+body.hide-ko .ko:not(.show) { color: transparent; background: var(--deep); border-radius: 8px; user-select: none; }
+body.hide-ko .ko:not(.show)::after { content: "눌러서 해석 보기"; color: var(--muted); font-size: 13px; padding-left: 8px; }
+body.hide-ko .ko { position: relative; }
+
+/* 표 */
+table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--soft); font-weight: 500; font-size: 14px; }
+td.w { font-family: var(--font); font-size: 18px; white-space: nowrap; }
+td.r { color: var(--pink); font-size: 14px; white-space: nowrap; }
+.none { color: var(--muted); }
+.star { background: none; border: none; color: var(--muted); font-size: 20px; padding: 2px 6px; cursor: pointer; }
+.star.on { color: var(--yellow); }
+
+/* 진행 막대 */
+.bar { height: 8px; background: var(--deep); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+.bar > div { height: 100%; width: 0; background: var(--yellow); transition: width 0.2s; }
+
+/* 검색 결과 */
+.result {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 14px; background: var(--card); border-radius: 12px; margin-top: 8px; box-shadow: var(--shadow);
+}
+.result .t { font-family: var(--font); font-size: 18px; }
+.result .m { color: var(--soft); font-size: 13px; margin-top: 2px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; margin-left: 6px; font-family: var(--font); }
+.tag.ok { background: var(--mint); color: #2f5d4b; }
+.tag.no { background: var(--deep); color: var(--soft); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 맨 위 배너 */
+.banner { background: #fdeeb8; border-radius: 14px; padding: 10px 18px; margin: 0 0 12px;
+          display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.banner .oni { flex: none; }
+.banner .b-title { font-weight: 700; font-size: 21px; color: var(--ink); text-decoration: none; }
+.banner .b-title span { color: #c0577a; }
+.banner .b-sep { width: 1px; height: 22px; background: #e3c77a; }
+.banner .b-label { font-size: 14px; color: var(--soft); }
+.banner .b-song { background: #fff; border-radius: 999px; padding: 4px 12px; font-size: 14px; color: var(--ink); }
+.banner .b-go { margin-left: auto; background: var(--red); color: var(--red-ink); font-size: 13px; padding: 5px 12px;
+                border-radius: 999px; text-decoration: none; font-weight: 500; }
+.banner .b-go:hover { filter: brightness(0.96); }
+.banner + .nav { margin-bottom: 22px; }
+h1 { font-size: 28px; }
+@media (max-width: 680px) { .banner .b-sep { display: none; } }
+button.small { white-space: nowrap; }
+
+/* ===== 휴대폰 (좁은 화면) ===== */
+@media (max-width: 600px) {
+  .wrap { padding-left: 14px; padding-right: 14px; }
+  /* 배너: 두 줄로 작게 (제목 / 추천 곡 + 바로 학습) */
+  .banner { padding: 8px 12px; gap: 6px 8px; border-radius: 12px; }
+  .banner .oni { width: 34px; height: 31px; }
+  .banner .b-title { font-size: 18px; white-space: nowrap; flex: 1 1 calc(100% - 50px); }   /* 제목은 첫 줄, 추천 곡은 둘째 줄 */
+  .banner .b-lt { display: none; }
+  .banner .b-song { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 10px; }
+  .banner .b-go { margin-left: 0; font-size: 12px; padding: 4px 10px; }
+  .nav { gap: 5px; }
+  .nav a { padding: 6px 11px; font-size: 13px; }
+  .gstate { margin-left: 0; }
+  h1 { font-size: 24px; }
+  .sub { font-size: 14px; }
+  /* 가사 글씨를 조금 작게 해서 한 줄이 덜 끊기게 */
+  .jp { font-size: 22px; line-height: 2.1; }
+  .song-title { font-size: 24px; }
+}
+
+/* 목록의 작은 앨범 표지 */
+.lart { width: 54px; height: 54px; border-radius: 8px; flex: none; overflow: hidden; display: flex; align-items: center;
+        padding-left: 8px; box-sizing: border-box; font-size: 24px; font-weight: 700; }
+.lart img { width: 54px; height: 54px; object-fit: cover; display: block; margin-left: -8px; }
+.lkana { font-size: 12px; color: var(--pink); margin-top: 1px; }
+.result .t small, .song .k { word-break: keep-all; }
+@media (max-width: 600px) { .lart { width: 46px; height: 46px; font-size: 20px; } .lart img { width: 46px; height: 46px; } }
+
+/* 이어진 가수 이름표 */
+.atag { display: inline-flex; align-items: stretch; border-radius: 999px; overflow: hidden; background: #f3ede0; max-width: 100%; }
+.atag .k { padding: 5px 14px 5px 16px; font-size: 15px; font-weight: 500; border-radius: 999px; white-space: nowrap; }
+.atag .j { color: #6f6656; padding: 5px 16px 5px 10px; font-size: 14px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.atag .j:first-child { padding-left: 16px; }
+@media (max-width: 600px) { .atag .k { font-size: 13px; padding: 3px 11px 3px 12px; } .atag .j { font-size: 12px; padding: 3px 12px 3px 8px; } }

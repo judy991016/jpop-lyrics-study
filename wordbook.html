@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>내 단어장 · J-Pop Lyrics Study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .wcard { background: var(--card); border-left: 6px solid var(--red); border-radius: 4px; padding: 16px 20px; margin-top: 10px;
+             display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: start; }
+    .wcard .w { font-family: var(--font); font-size: 26px; }
+    .wcard .r { color: var(--pink); font-size: 14px; }
+    .wcard .m { font-size: 17px; margin-top: 6px; }
+    .wcard .ex { font-family: var(--font); color: var(--soft); font-size: 14px; margin-top: 6px; }
+    body.quiz .wcard .m:not(.show) { color: transparent; background: var(--deep); border-radius: 4px; cursor: pointer; }
+    body.quiz .wcard .m:not(.show)::after { content: "눌러서 뜻 보기"; color: var(--muted); font-size: 13px; padding-left: 8px; }
+    body.quiz .wcard .r:not(.show) { visibility: hidden; }
+
+    /* 플래시카드 */
+    #flash { display: none; text-align: center; margin-top: 18px; }
+    body.flash #flash { display: block; }
+    body.flash #list { display: none; }
+    .fc { background: var(--card); border-radius: 8px; padding: 48px 20px; cursor: pointer; min-height: 160px; }
+    .fc .w { font-family: var(--font); font-size: 52px; }
+    .fc .back { margin-top: 18px; display: none; }
+    .fc.open .back { display: block; }
+    .fc .r { color: var(--pink); font-size: 18px; }
+    .fc .m { font-size: 22px; margin-top: 8px; }
+    .fc .ex { font-family: var(--font); color: var(--soft); margin-top: 12px; }
+    #fcNum { color: var(--soft); font-size: 14px; margin-top: 10px; }
+    .btnlink { background: var(--red); color: var(--red-ink); text-decoration: none; font-size: 13px; font-weight: 500;
+               padding: 6px 12px; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>내 단어장</h1>
+    <p class="sub">가사 단어 풀이에서 ☆를 눌러 저장한 단어예요.</p>
+    <nav class="nav" id="nav"></nav>
+
+    <div class="row" style="margin-top:0">
+      <select id="view" aria-label="보기 방식">
+        <option value="list">목록으로 보기</option>
+        <option value="quiz">뜻 가리고 외우기</option>
+        <option value="flash">플래시카드</option>
+      </select>
+      <span id="count" style="color:var(--yellow);font-size:14px"></span>
+      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+        <a class="btnlink" href="print.html" target="_blank" rel="noopener">🖨 단어장 인쇄</a>
+        <button id="exportWords" class="ghost small">단어장 내보내기</button>
+        <button id="importWords" class="ghost small">단어장 가져오기</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </span>
+    </div>
+    <p id="ioMsg" class="hint" style="margin:6px 0 0"></p>
+
+    <div id="list"></div>
+
+    <div id="flash">
+      <div class="fc" id="fc" tabindex="0" role="button" aria-label="카드 뒤집기"></div>
+      <div id="fcNum"></div>
+      <div class="row" style="justify-content:center">
+        <button id="prev" class="ghost">이전</button>
+        <button id="shuffle" class="ghost">섞기</button>
+        <button id="next">다음</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNav("wordbook.html");
+    let words = getWords(), order = words.map((w, i) => i), pos = 0;
+
+    function renderList() {
+      words = getWords();
+      $("count").textContent = `${words.length}개`;
+      if (!words.length) {
+        $("list").innerHTML = `<p class="hint" style="margin-top:24px">아직 저장한 단어가 없어요. 가사 학습 화면에서 '단어 풀이 보기'를 펼치고 ☆를 눌러 보세요.</p>`;
+        return;
+      }
+      $("list").innerHTML = words.map((w, i) => `
+        <div class="wcard">
+          <div><span class="w">${esc(w.base)}</span> <span class="r">${esc(w.reading)}</span></div>
+          <button class="ghost small" data-del="${i}">삭제</button>
+          <div class="m">${w.meaning ? esc(w.meaning) : '<span class="none">뜻 미등록</span>'}${w.en ? `<div class="r" style="font-size:12px;color:var(--muted)">사전: ${esc(w.en)}</div>` : ""}</div><div></div>
+          <div class="ex">${esc(w.line)}${w.song ? " — " + esc(w.song) : ""}</div>
+        </div>`).join("");
+      document.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+        toggleWord(words[b.dataset.del]); renderList();
+      }));
+      document.querySelectorAll(".wcard .m").forEach(m => m.addEventListener("click", () => {
+        m.classList.toggle("show"); m.parentElement.querySelector(".r").classList.toggle("show");
+      }));
+    }
+
+    function renderCard() {
+      if (!words.length) { $("fc").innerHTML = "저장한 단어가 없어요."; $("fcNum").textContent = ""; return; }
+      const w = words[order[pos]];
+      $("fc").classList.remove("open");
+      $("fc").innerHTML = `<div class="w">${esc(w.base)}</div>
+        <div class="back"><div class="r">${esc(w.reading)}</div><div class="m">${esc(w.meaning || "뜻 미등록")}</div>${w.en ? `<div class="ex">${esc(w.en)}</div>` : ""}
+        <div class="ex">${esc(w.line)}</div></div>`;
+      $("fcNum").textContent = `${pos + 1} / ${words.length} · 카드를 누르면 뒤집혀요`;
+    }
+
+    $("view").addEventListener("change", () => {
+      const v = $("view").value;
+      document.body.classList.toggle("quiz", v === "quiz");
+      document.body.classList.toggle("flash", v === "flash");
+      document.querySelectorAll(".show").forEach(e => e.classList.remove("show"));
+      if (v === "flash") { order = words.map((w, i) => i); pos = 0; renderCard(); }
+    });
+    const flip = () => $("fc").classList.toggle("open");
+    $("fc").addEventListener("click", flip);
+    $("fc").addEventListener("keydown", e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), flip()));
+    $("next").addEventListener("click", () => { pos = (pos + 1) % words.length; renderCard(); });
+    $("prev").addEventListener("click", () => { pos = (pos - 1 + words.length) % words.length; renderCard(); });
+    $("shuffle").addEventListener("click", () => { order.sort(() => Math.random() - 0.5); pos = 0; renderCard(); });
+
+    // ===================== 단어장 내보내기 / 가져오기 =====================
+    // 내보내기: 지금 단어장을 파일(my-words-날짜.json)로 저장
+    $("exportWords").addEventListener("click", () => {
+      const list = getWords();
+      if (!list.length) { $("ioMsg").textContent = "아직 저장한 단어가 없어요."; return; }
+      const d = new Date(), pad = n => String(n).padStart(2, "0");
+      const name = `my-words-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+      const blob = new Blob([JSON.stringify({ app: "J-Pop Lyrics Study", type: "words", saved: d.toISOString(), words: list }, null, 2)],
+                            { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      $("ioMsg").textContent = `단어 ${list.length}개를 ${name} 파일로 저장했어요. (다운로드 폴더)`;
+    });
+
+    // 가져오기: 내보낸 파일을 골라서 지금 단어장에 합치기 (이미 있는 단어는 건너뜀)
+    $("importWords").addEventListener("click", () => $("importFile").click());
+    $("importFile").addEventListener("change", async () => {
+      const file = $("importFile").files[0];
+      $("importFile").value = "";
+      if (!file) return;
+      let incoming;
+      try {
+        const data = JSON.parse(await file.text());
+        incoming = Array.isArray(data) ? data : data.words;
+        if (!Array.isArray(incoming)) throw new Error();
+      } catch (e) { $("ioMsg").textContent = "단어장 파일이 아니에요. '단어장 내보내기'로 만든 파일을 골라 주세요."; return; }
+      const mine = getWords(), have = new Set(mine.map(w => w.base));
+      let added = 0, skipped = 0;
+      for (const w of incoming) {
+        if (!w || typeof w.base !== "string" || !w.base.trim()) continue;
+        if (have.has(w.base)) { skipped++; continue; }
+        mine.push({ base: String(w.base), reading: String(w.reading || ""), meaning: String(w.meaning || ""),
+                    en: String(w.en || ""), line: String(w.line || ""), song: String(w.song || ""),
+                    savedAt: Number(w.savedAt) || Date.now() });
+        have.add(w.base); added++;
+      }
+      writeStore(KEY_WORDS, mine);
+      $("ioMsg").textContent = `새 단어 ${added}개를 가져왔어요` + (skipped ? ` (이미 있던 ${skipped}개는 건너뜀)` : "") + ".";
+      renderList();
+      if (document.body.classList.contains("flash")) { order = words.map((w, i) => i); pos = 0; renderCard(); }
+    });
+
+    renderList();
+  </script>
+</body>
+</html>

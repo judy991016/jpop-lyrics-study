@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>타이밍 기록 · J-Pop Lyrics Study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    #tap { width: 100%; padding: 22px; font-size: 20px; margin-top: 14px; background: var(--yellow); color: var(--ink); font-weight: 500; }
+    #next-line { font-family: "Noto Serif JP", serif; font-size: 22px; margin-top: 12px; min-height: 32px; }
+    td.jp2 { font-family: "Noto Serif JP", serif; }
+    td.t { white-space: nowrap; color: var(--pink); width: 70px; }
+    tr.now td { background: var(--card-on); }
+    tr.next td.t { color: var(--yellow); }
+    #time { color: var(--soft); font-size: 14px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>타이밍 기록</h1>
+    <p class="sub">시간 정보가 없는 곡은 노래를 들으며 가사가 바뀔 때마다 버튼을 눌러 기록해요.</p>
+    <nav class="nav" id="nav"></nav>
+
+    <h2>1. 곡 고르기 또는 직접 입력</h2>
+    <div class="row" style="margin-top:0">
+      <select id="pick" aria-label="기존 곡 불러오기"><option value="">새 곡 직접 입력</option></select>
+    </div>
+    <div class="grid3" style="margin-top:10px">
+      <div><label class="f" for="title">곡 제목 (일본어)</label><input id="title"></div>
+      <div><label class="f" for="titleKo">곡 제목 (한국어)</label><input id="titleKo"></div>
+      <div><label class="f" for="artist">가수</label><input id="artist"></div>
+    </div>
+
+    <h2>2. 가사</h2>
+    <p class="hint">한 줄에 가사 한 줄씩. 빈 줄을 넣으면 거기서 절이 나뉘어요. 한국어 해석은 비워 두고 나중에 자동 번역해도 돼요.</p>
+    <div class="grid">
+      <div><label class="f" for="jpText">일본어 가사</label><textarea id="jpText" class="jp"></textarea></div>
+      <div><label class="f" for="koText">한국어 해석 (선택)</label><textarea id="koText"></textarea></div>
+    </div>
+    <div class="row"><button id="prepare">가사 준비</button></div>
+    <div id="msg" class="msg"></div>
+
+    <h2>3. 영상 불러오고 기록하기</h2>
+    <p class="hint">재생을 누르고, 각 줄을 부르기 시작하는 순간 노란 버튼을 눌러요. 키보드 Enter도 돼요(페이지 빈 곳을 한 번 클릭한 뒤).</p>
+    <div class="video"><div id="player">YouTube 주소를 넣고 불러오기를 눌러요.</div></div>
+    <div class="row">
+      <input id="url" placeholder="YouTube 주소 붙여넣기" aria-label="YouTube 주소">
+      <button id="load">불러오기</button>
+    </div>
+    <div id="time">재생 위치 0:00.0</div>
+
+    <div id="next-line"></div>
+    <button id="tap" disabled>이 줄 시작!</button>
+    <div class="row">
+      <button id="undo" class="ghost" disabled>한 줄 되돌리기</button>
+      <button id="finish" class="ghost" disabled>노래 끝 표시</button>
+      <button id="restart" class="ghost" disabled>처음부터 다시</button>
+    </div>
+    <table id="list"></table>
+
+    <h2>4. 저장</h2>
+    <button id="save" disabled>학습 목록에 저장</button>
+    <div id="saveMsg" class="msg"></div>
+  </div>
+
+  <script src="lib/kuromoji.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNav("record.html");
+    let songs = [], editing = null;          // editing: 기존 곡을 다시 기록하는 경우 그 곡
+    let lines = [], times = [], songEnd = null;
+    let player = null, videoId = "";
+
+    // ===================== 기존 곡 목록 =====================
+    (async () => {
+      songs = await getAllSongs();
+      songs.forEach((s, i) => $("pick").innerHTML += `<option value="${i}">${esc(s.title)} · ${esc(s.artist || "")}</option>`);
+      const want = new URLSearchParams(location.search).get("song");
+      const i = songs.findIndex(s => s.id === want);
+      if (i >= 0) { $("pick").value = i; fillFrom(songs[i]); }
+    })();
+
+    $("pick").addEventListener("change", () => {
+      if ($("pick").value === "") { editing = null; ["title", "titleKo", "artist", "jpText", "koText", "url"].forEach(id => $(id).value = ""); return; }
+      fillFrom(songs[$("pick").value]);
+    });
+
+    // 기존 곡 내용을 입력칸에 채우기
+    function fillFrom(s) {
+      editing = s;
+      $("title").value = s.title; $("titleKo").value = s.titleKo || ""; $("artist").value = s.artist || "";
+      let jp = "", ko = "", v = s.lines[0]?.verse;
+      s.lines.forEach(l => {
+        if (l.verse !== v) { jp += "\n"; v = l.verse; }
+        jp += l.jp + "\n"; ko += (l.ko || "") + "\n";
+      });
+      $("jpText").value = jp.trim(); $("koText").value = ko.replace(/\n+$/, "");
+      if (s.youtubeId) $("url").value = "https://youtu.be/" + s.youtubeId;
+      $("prepare").click();
+    }
+
+    // ===================== 가사 준비 =====================
+    $("prepare").addEventListener("click", () => {
+      lines = parsePlain($("jpText").value);
+      const koRows = $("koText").value.split("\n").map(r => r.trim());
+      while (koRows.length && !koRows[koRows.length - 1]) koRows.pop();
+      lines.forEach((l, i) => l.ko = koRows[i] || "");
+      if (!lines.length) { $("msg").textContent = "일본어 가사를 먼저 넣어 주세요."; return; }
+      $("msg").textContent = koRows.length && koRows.length !== lines.length
+        ? `일본어 ${lines.length}줄, 한국어 ${koRows.length}줄이라 개수가 달라요. 줄 순서를 확인해 주세요.`
+        : `가사 ${lines.length}줄을 준비했어요.`;
+      times = []; songEnd = null; render();
+    });
+
+    // ===================== 표 그리기 =====================
+    function render() {
+      const now = player && player.getCurrentTime ? player.getCurrentTime() : -1;
+      let html = "<tr><th>시작</th><th>절</th><th>일본어</th><th>한국어</th></tr>";
+      lines.forEach((l, i) => {
+        const start = times[i], end = times[i + 1] ?? songEnd;
+        const isNow = start !== undefined && now >= start && (end == null || now < end);
+        html += `<tr class="${isNow ? "now" : (i === times.length ? "next" : "")}">
+          <td class="t">${start !== undefined ? fmt(start, 1) : (i === times.length ? "다음" : "")}</td>
+          <td>${l.verse}</td><td class="jp2">${esc(l.jp)}</td><td>${esc(l.ko)}</td></tr>`;
+      });
+      $("list").innerHTML = lines.length ? html : "";
+      const done = lines.length > 0 && times.length === lines.length;
+      $("next-line").textContent = !lines.length ? "" : done
+        ? "모든 줄을 기록했어요. 노래가 끝나는 순간 '노래 끝 표시'를 누르면 마지막 줄 길이가 정확해져요."
+        : "다음 줄: " + lines[times.length].jp;
+      $("tap").disabled = !player || !lines.length || done;
+      $("undo").disabled = $("restart").disabled = times.length === 0;
+      $("finish").disabled = !done || !player;
+      $("save").disabled = !done;
+    }
+
+    // ===================== 기록 버튼 =====================
+    function tap() {
+      if ($("tap").disabled) return;
+      times.push(Math.round(player.getCurrentTime() * 10) / 10);
+      render();
+    }
+    $("tap").addEventListener("click", tap);
+    document.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !["INPUT", "TEXTAREA", "BUTTON", "SELECT"].includes(e.target.tagName)) { e.preventDefault(); tap(); }
+    });
+    $("undo").addEventListener("click", () => {
+      times.pop(); songEnd = null;
+      if (player) player.seekTo(Math.max(0, (times[times.length - 1] ?? 1) - 1), true);
+      render();
+    });
+    $("restart").addEventListener("click", () => { if (player) player.seekTo(0, true); times = []; songEnd = null; render(); });
+    $("finish").addEventListener("click", () => {
+      songEnd = Math.round(player.getCurrentTime() * 10) / 10;
+      $("saveMsg").textContent = `노래 끝을 ${fmt(songEnd, 1)}로 표시했어요.`;
+      render();
+    });
+
+    // ===================== 저장 =====================
+    $("save").addEventListener("click", async () => {
+      const tokenizer = await loadTokenizer();
+      const song = {
+        ...(editing || {}),
+        id: editing ? editing.id : "song-" + Date.now(),
+        title: $("title").value.trim() || "제목 없음",
+        titleKo: $("titleKo").value.trim(),
+        artist: $("artist").value.trim(),
+        youtubeId: videoId || editing?.youtubeId || "",
+        offset: 0,
+        lines: lines.map((l, i) => ({
+          no: i + 1, verse: l.verse, start: times[i],
+          end: times[i + 1] ?? songEnd ?? times[i] + 5, jp: l.jp, ko: l.ko
+        }))
+      };
+      song.vocab = buildVocab(tokenizer, song.lines, editing?.vocab || {});
+      saveSong(song);
+      $("saveMsg").innerHTML = `저장했어요. <a href="index.html?song=${encodeURIComponent(song.id)}">학습 화면에서 열기</a> · ` +
+        `<a href="vocab.html?song=${encodeURIComponent(song.id)}">해석·단어 뜻 채우기</a>`;
+    });
+
+    // ===================== YouTube =====================
+    async function loadVideo(id) {
+      await whenYouTubeReady();
+      videoId = id;
+      if (player && player.loadVideoById) { player.loadVideoById(id); render(); return; }
+      player = new YT.Player("player", {
+        videoId: id,
+        playerVars: { rel: 0, playsinline: 1, origin: location.origin },
+        events: {
+          onReady: render,
+          onError: e => $("time").textContent = `오류 ${e.data}: ${YT_ERRORS[e.data] || "재생할 수 없는 영상이에요."}`
+        }
+      });
+    }
+    $("load").addEventListener("click", () => {
+      const id = getVideoId($("url").value);
+      if (!id) { $("time").textContent = "YouTube 주소 형식이 아니에요."; return; }
+      loadVideo(id);
+    });
+
+    setInterval(() => {
+      if (!player || !player.getCurrentTime) return;
+      $("time").textContent = "재생 위치 " + fmt(player.getCurrentTime(), 1);
+      if (lines.length) render();
+    }, 250);
+  </script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

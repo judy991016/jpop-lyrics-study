@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>단어·해석 편집 · J-Pop Lyrics Study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    td input { width: 100%; }
+    .en { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    td.ex { font-family: var(--font); font-size: 13px; color: var(--soft); }
+    td.jp2 { font-family: var(--font); font-size: 17px; width: 45%; }
+    tr.empty td.w, tr.empty td.jp2 { color: var(--yellow); }
+    @media (max-width: 600px) { td.ex, th.ex { display: none; } }
+    .tabs { display: flex; gap: 6px; margin-top: 18px; }
+    .tabs button { background: var(--card); color: var(--pink); }
+    .tabs button.on { background: var(--red); color: var(--red-ink); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>단어·해석 편집</h1>
+    <p class="sub">가사 해석과 단어 뜻을 자동 번역으로 채우고, 어색한 부분은 직접 고쳐요.</p>
+    <nav class="nav" id="nav"></nav>
+
+    <div class="row" style="margin-top:0">
+      <select id="pick" aria-label="곡 선택"></select>
+      <label class="check"><input type="checkbox" id="onlyEmpty"> 빈칸만</label>
+    </div>
+    <div class="tabs">
+      <button id="tabWords" class="on">단어 뜻</button>
+      <button id="tabLines">가사 해석</button>
+    </div>
+    <div class="row">
+      <button id="auto">빈칸 자동 번역</button>
+      <span id="count" style="color:var(--yellow);font-size:14px"></span>
+    </div>
+    <div class="bar" id="bar" hidden><div></div></div>
+    <div id="msg" class="msg"></div>
+
+    <table id="list"></table>
+
+    <div class="row" style="margin-top:20px">
+      <button id="export" class="ghost">모든 곡 songs.json으로 백업</button>
+    </div>
+    <p class="hint">입력하면 바로 저장돼요. 백업 파일은 다른 컴퓨터로 옮기거나 data 폴더의 기본 곡으로 쓸 때 사용해요.</p>
+    <p class="hint">'사전' 뜻은 JMdict(EDRDG, CC BY-SA 4.0)의 영어 뜻이에요. 자동 번역이 어색하면 참고해서 고쳐 주세요.</p>
+  </div>
+
+  <script src="lib/kuromoji.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNav("vocab.html");
+    let tokenizer, songs = [], tab = "words";
+    const song = () => songs[$("pick").value];
+
+    (async () => {
+      tokenizer = await loadTokenizer().catch(() => null);
+      songs = await getAllSongs();
+      $("pick").innerHTML = songs.map((s, i) => `<option value="${i}">${esc(s.title)} · ${esc(s.artist || "")}</option>`).join("");
+      const want = new URLSearchParams(location.search).get("song");
+      const i = songs.findIndex(s => s.id === want);
+      if (i >= 0) $("pick").value = i;
+      // 단어장이 없는 곡이면 만들기
+      songs.forEach(s => { if (!s.vocab && tokenizer) s.vocab = buildVocab(tokenizer, s.lines); });
+      render();
+    })();
+
+    $("pick").addEventListener("change", render);
+    $("onlyEmpty").addEventListener("change", render);
+    $("tabWords").addEventListener("click", () => setTab("words"));
+    $("tabLines").addEventListener("click", () => setTab("lines"));
+    function setTab(t) {
+      tab = t;
+      $("tabWords").classList.toggle("on", t === "words");
+      $("tabLines").classList.toggle("on", t === "lines");
+      render();
+    }
+
+    // 단어가 처음 나온 가사 줄
+    function exampleOf(s, word) {
+      if (!tokenizer) return "";
+      const l = s.lines.find(l => analyze(tokenizer, l.jp).some(w => w.base === word || w.surface === word));
+      return l ? l.jp : "";
+    }
+
+    // ===================== 표 그리기 =====================
+    let dict = null;
+    // 사전 뜻을 참고로 보여주기 (받는 동안 진행률 표시)
+    const stopDict = onDictProgress(p => { if (p < 100 && !$("msg").dataset.busy) $("msg").textContent = `단어 사전을 불러오는 중… ${p}% (처음 한 번만)`; });
+    loadDict().then(d => { dict = d; stopDict(); if (/단어 사전을 불러오는/.test($("msg").textContent)) $("msg").textContent = ""; render(); });
+    function render() {
+      const s = song();
+      if (!s) { $("list").innerHTML = `<tr><td class="hint">아직 학습 목록에 곡이 없어요. '가사 학습'에서 추천 곡을 고르거나 '곡 검색'으로 추가해 주세요.</td></tr>`; $("auto").disabled = true; return; }
+      const only = $("onlyEmpty").checked;
+      let html = "";
+      if (tab === "words") {
+        const words = Object.keys(s.vocab || {});
+        html = `<tr><th>단어</th><th>읽기</th><th>뜻</th><th class="ex">나온 가사</th></tr>`;
+        words.forEach(w => {
+          if (only && s.vocab[w]) return;
+          const reading = tokenizer ? (analyze(tokenizer, w)[0]?.reading || "") : "";
+          html += `<tr class="${s.vocab[w] ? "" : "empty"}"><td class="w">${esc(w)}</td><td class="r">${esc(reading)}</td>
+            <td><input data-word="${esc(w)}" value="${esc(s.vocab[w])}" placeholder="뜻 입력" aria-label="${esc(w)}의 뜻">
+              ${dict ? `<div class="en">사전: ${esc(lookupEn(dict, w, reading) || "없음")}</div>` : ""}</td>
+            <td class="ex">${esc(exampleOf(s, w))}</td></tr>`;
+        });
+      } else {
+        html = `<tr><th>번호</th><th>일본어</th><th>한국어 해석</th></tr>`;
+        s.lines.forEach((l, i) => {
+          if (only && l.ko) return;
+          html += `<tr class="${l.ko ? "" : "empty"}"><td>${l.no}</td><td class="jp2">${esc(l.jp)}</td>
+            <td><input data-line="${i}" value="${esc(l.ko)}" placeholder="해석 입력" aria-label="${l.no}번째 줄 해석"></td></tr>`;
+        });
+      }
+      $("list").innerHTML = html;
+      updateCount();
+
+      document.querySelectorAll("#list input").forEach(inp => {
+        inp.addEventListener("input", () => {
+          // 직접 고친 칸은 임시 번역 표시를 지워서 나중에 자동 번역으로 덮어쓰지 않음
+          if (inp.dataset.word != null) { s.vocab[inp.dataset.word] = inp.value.trim(); if (s.vocabFree) delete s.vocabFree[inp.dataset.word]; }
+          else { s.lines[inp.dataset.line].ko = inp.value.trim(); delete s.lines[inp.dataset.line].free; }
+          inp.closest("tr").classList.toggle("empty", !inp.value.trim());
+          saveSong(s); updateCount();
+        });
+        inp.addEventListener("keydown", e => {        // Enter → 다음 칸
+          if (e.key !== "Enter") return;
+          const all = [...document.querySelectorAll("#list input")];
+          all[all.indexOf(inp) + 1]?.focus();
+        });
+      });
+    }
+
+    function updateCount() {
+      const s = song();
+      const empty = tab === "words" ? Object.values(s.vocab || {}).filter(v => !v).length : s.lines.filter(l => !l.ko).length;
+      const total = tab === "words" ? Object.keys(s.vocab || {}).length : s.lines.length;
+      $("count").textContent = `${total}개 중 빈칸 ${empty}개`;
+      $("auto").disabled = empty === 0;
+    }
+
+    // ===================== 빈칸 자동 번역 =====================
+    $("auto").addEventListener("click", async () => {
+      const s = song();
+      const targets = tab === "words"
+        ? Object.keys(s.vocab).filter(w => !s.vocab[w])
+        : s.lines.map((l, i) => i).filter(i => !s.lines[i].ko);
+      const texts = tab === "words" ? targets : targets.map(i => s.lines[i].jp);
+      $("auto").disabled = true; $("bar").hidden = false;
+      try {
+        const progress = (d, t) => {
+          $("bar").firstElementChild.style.width = (d / t * 100) + "%";
+          $("msg").textContent = `번역 중… ${d} / ${t}`;
+        };
+        let out;
+        if (tab === "words") {                       // 단어: 사전 뜻을 바탕으로 한국어 뜻
+          const d = await loadDict(); out = new Array(texts.length); let n = 0;
+          await pool(texts, 3, async (w, i) => { out[i] = await wordMeaningKo(tokenizer, d, w); progress(++n, texts.length); });
+        } else {                                     // 가사: 같은 절은 한 번에 번역해서 문맥 살리기
+          out = new Array(texts.length); let n = 0;
+          await translateLines(targets.map((li, k) => ({ i: li, jp: texts[k], verse: s.lines[li].verse })),
+            (li, text) => { out[targets.indexOf(li)] = text; progress(++n, texts.length); });
+        }
+        s.vocabFree = s.vocabFree || {};
+        targets.forEach((k, i) => {
+          if (!out[i]) return;
+          const free = isFreeResult(out[i]);                // 무료 번역으로 임시 번역했는지 기억
+          if (tab === "words") { s.vocab[k] = out[i]; free ? s.vocabFree[k] = true : delete s.vocabFree[k]; }
+          else { s.lines[k].ko = out[i]; free ? s.lines[k].free = true : delete s.lines[k].free; }
+        });
+        const miss = out.filter(x => !x).length;
+        $("msg").textContent = (translateNotice ? translateNotice + " " : "") +
+          (miss ? `(번역 못 한 칸 ${miss}개)` : "자동 번역을 채웠어요. 어색한 부분은 직접 고쳐 주세요.");
+      } catch (e) {
+        $("msg").textContent = e.message;
+      }
+      saveSong(s); render();
+    });
+
+    $("export").addEventListener("click", exportSongs);
+  </script>
+</body>
+</html>

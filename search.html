@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>곡 검색 · J-Pop Lyrics Study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .cnt { color: var(--soft); font-size: 14px; margin: 6px 0 4px; }
+    .result .stext { flex: 1; min-width: 0; }
+    .result .t small { color: var(--soft); font-weight: 400; margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>곡 검색</h1>
+    <p class="sub">미리 준비된 곡 목록에서 제목이나 가수로 찾아요. 일본어·한국어 둘 다 돼요.</p>
+    <nav class="nav" id="nav"></nav>
+
+    <div class="grid">
+      <div><label class="f" for="q">곡 제목 또는 가수</label><input id="q" placeholder="예: Lemon, 레몬, 米津玄師, 요네즈" autofocus></div>
+    </div>
+    <div id="msg" class="cnt"></div>
+    <div id="results"></div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    renderNav("search.html");
+    let catalog = [];
+
+    // 비교용으로 다듬기: 대소문자·띄어쓰기·가타카나/히라가나 차이 무시
+    const norm = t => toHiragana(String(t || "")).toLowerCase().replace(/[\s・·\-_.,!?！？'’"“”()（）]/g, "");
+
+    function render() {
+      const q = norm($("q").value);
+      if (!q) {
+        $("msg").textContent = `전체 ${catalog.length}곡 중에서 찾을 수 있어요.`;
+        $("results").innerHTML = "";
+        return;
+      }
+      // 제목이 맞는 곡을 먼저, 그다음 가수가 맞는 곡
+      const hits = catalog.map(c => {
+        const t = norm(c.title).includes(q) || norm(c.titleKo).includes(q);
+        const a = norm(c.artist).includes(q) || norm(c.artistKo).includes(q);
+        return { c, score: t ? 2 : a ? 1 : 0 };
+      }).filter(x => x.score).sort((x, y) => y.score - x.score);
+      $("msg").textContent = hits.length ? `${hits.length}곡을 찾았어요.` : "목록에 없는 곡이에요. 다른 표기(일본어 원제, 한국어 제목, 가수 이름)로 찾아보세요.";
+      $("results").innerHTML = hits.slice(0, 100).map(({ c }) => `
+        <div class="result">
+          ${artBoxHtml(c)}
+          <div class="stext">
+            <div class="t">${esc(c.title)}${c.titleKo && c.titleKo !== c.title ? `<small>${esc(c.titleKo)}</small>` : ""}</div>
+            ${c.titleKana ? `<div class="lkana" lang="ja">${esc(c.titleKana)}</div>` : ""}
+            <div class="m">${esc(c.artist)}${c.artistKo ? " · " + esc(c.artistKo) : ""}</div>
+          </div>
+          <button class="small" data-go="${esc(c.id)}">학습하기</button>
+        </div>`).join("");
+      watchArtBoxes($("results"), hits.slice(0, 100).map(h => h.c));
+      document.querySelectorAll("#results button").forEach(b =>
+        b.addEventListener("click", () => location.href = "index.html?cat=" + encodeURIComponent(b.dataset.go)));
+    }
+
+    getCatalog().then(list => { catalog = list; render(); });
+    $("q").addEventListener("input", render);
+  </script>
+</body>
+</html>
